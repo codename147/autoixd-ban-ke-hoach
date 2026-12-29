@@ -1,0 +1,10 @@
+{
+  "id": "soat_hop_dong",
+  "ten": "Soát hợp đồng",
+  "phien_ban": "1.0",
+  "mo_ta": "Đối chiếu điều khoản và đơn giá trong hợp đồng, phụ lục, báo giá, đơn đặt hàng.",
+  "nhom": "Nội nghiệp",
+  "web": "web/index.html",
+  "api": "/api/module/soat_hop_dong",
+  "bat_mac_dinh": true
+}

@@ -6,7 +6,7 @@ App chạy trên máy (Windows), mở trong trình duyệt. Bản tách riêng �
 Bốn mục trên thanh chính:
 - **Base Request**: tổng hợp tiến độ duyệt đề xuất, tải tệp đính kèm (xem `plugins/base_request/README.md`).
 - **Lập báo cáo**: theo mẫu, báo cáo ngày, báo cáo tháng.
-- **Soát hợp đồng**: sắp có.
+- **Soát hợp đồng**: đối chiếu điều khoản và đơn giá trong hợp đồng, phụ lục, báo giá và đơn đặt hàng.
 - **Dữ liệu giá vật tư**: sắp có.
 
 Kèm tiện ích đọc PDF `tools/ocr` và trang Cấu hình (bánh răng) cho AI.
@@ -40,8 +40,13 @@ Bấm đúp `MO_AUTOIXD.bat`. Trình duyệt tự mở; đóng cửa sổ đen �
 
 Lần đầu vào **Cấu hình** (biểu tượng bánh răng) chọn các thư mục làm việc. App không có sẵn đường dẫn nào.
 
-## Sắp có: Soát hợp đồng
-Module `modules/soat_hop_dong` (soát điều khoản, đơn giá hợp đồng và phụ lục) chưa có trong bản này, sẽ bổ sung sau.
+## Soát hợp đồng
+
+1. Mở **Soát hợp đồng**. Ở tab **Điều khoản**, chọn hợp đồng và phụ lục. Ở tab **Đơn giá**, chọn nguồn giá gốc và chứng từ cần soát.
+2. Trong tab **Điều khoản**, chọn tệp quy tắc JSON ở mục **Mẫu gốc**. Có thể thử với bộ quy tắc giả đi kèm. Khi dùng quy tắc thật của công ty, lưu tệp JSON và đặt `BO_DATA` tới một thư mục dữ liệu ngoài repo trước khi mở app. Nạp tệp bằng **Tải tệp quy tắc**. App lưu bản đã nạp trong `BO_DATA/quy_tac_soat`.
+3. Bấm **Soát**, đối chiếu kết quả với tài liệu gốc và xuất bảng XLSX hoặc HTML.
+
+PDF scan cần Tesseract-OCR và gói tiếng Việt `vie.traineddata`. Xem mục **OCR (đọc PDF scan)** để đặt gói ngôn ngữ. Sau khi soát điều khoản, có thể dùng AI dòng lệnh đã bật trong **Cấu hình** hoặc tự chép câu lệnh sang AI qua web và đưa câu trả lời về ứng dụng.
 
 ## Sắp có: Dữ liệu giá vật tư
 Kho giá vật tư dùng chung phục vụ lập tờ trình, khảo sát giá (đầu việc 3). Chưa có trong bản này.

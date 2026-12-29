@@ -1,0 +1,119 @@
+{
+ "ten": "Mẫu thử - Công ty Mẫu A (dữ liệu giả)",
+ "so_hop_dong_mau": 9,
+ "nguong_bat_buoc": 5,
+ "dieu_khoan": [
+  {
+   "ma": "TT01",
+   "ten": "Thanh toán",
+   "loai": "Bắt buộc",
+   "muc_do": "nang",
+   "tu_khoa": [
+    "thanh toán trong",
+    "thời hạn thanh toán"
+   ],
+   "gia_tri_chuan": "Thanh toán trong 30 ngày kể từ ngày nhận đủ hồ sơ hợp lệ",
+   "tan_suat": "6/9"
+  },
+  {
+   "ma": "TU01",
+   "ten": "Tạm ứng",
+   "loai": "Bắt buộc",
+   "muc_do": "nang",
+   "tu_khoa": [
+    "tạm ứng"
+   ],
+   "gia_tri_chuan": "Tạm ứng tối đa 20%, có bảo lãnh tạm ứng",
+   "tan_suat": "5/9"
+  },
+  {
+   "ma": "PH01",
+   "ten": "Phạt vi phạm",
+   "loai": "Bắt buộc",
+   "muc_do": "nang",
+   "tu_khoa": [
+    "phạt vi phạm",
+    "mức phạt"
+   ],
+   "gia_tri_chuan": "Mức phạt 8% giá trị phần nghĩa vụ bị vi phạm",
+   "tan_suat": "7/9"
+  },
+  {
+   "ma": "BH01",
+   "ten": "Bảo hành",
+   "loai": "Bắt buộc",
+   "muc_do": "nang",
+   "tu_khoa": [
+    "bảo hành"
+   ],
+   "gia_tri_chuan": "Bảo hành 12 tháng kể từ ngày nghiệm thu",
+   "tan_suat": "6/9"
+  },
+  {
+   "ma": "GL01",
+   "ten": "Giữ lại",
+   "loai": "Anh quyết",
+   "muc_do": "vua",
+   "tu_khoa": [
+    "giữ lại"
+   ],
+   "gia_tri_chuan": "Giữ lại 5% đến khi hết bảo hành",
+   "tan_suat": "3/9"
+  },
+  {
+   "ma": "GH01",
+   "ten": "Thời hạn giao hàng",
+   "loai": "Bắt buộc",
+   "muc_do": "vua",
+   "tu_khoa": [
+    "thời gian giao",
+    "giao hàng trong"
+   ],
+   "gia_tri_chuan": "Giao hàng trong 03 ngày từ khi nhận đơn đặt hàng",
+   "tan_suat": "5/9"
+  },
+  {
+   "ma": "PV01",
+   "ten": "Phạm vi",
+   "loai": "Bắt buộc",
+   "muc_do": "vua",
+   "tu_khoa": [
+    "vận chuyển",
+    "chân công trình"
+   ],
+   "gia_tri_chuan": "Đơn giá gồm vận chuyển, bốc xếp đến chân công trình",
+   "tan_suat": "6/9"
+  },
+  {
+   "ma": "HS01",
+   "ten": "Hồ sơ thanh toán",
+   "loai": "Anh quyết",
+   "muc_do": "nhe",
+   "tu_khoa": [
+    "hồ sơ thanh toán"
+   ],
+   "gia_tri_chuan": "Hoá đơn, biên bản giao nhận, đề nghị thanh toán",
+   "tan_suat": "4/9"
+  },
+  {
+   "ma": "HL01",
+   "ten": "Thời hạn hợp đồng",
+   "loai": "Bắt buộc",
+   "muc_do": "nhe",
+   "tu_khoa": [
+    "hiệu lực"
+   ],
+   "gia_tri_chuan": "Hợp đồng có ngày hết hiệu lực",
+   "tan_suat": "5/9"
+  }
+ ],
+ "con_so_chuan": {},
+ "don_gia": [
+  {
+   "ma": "G01",
+   "ten": "Lệch đơn giá",
+   "nguong_lech_phan_tram": 0,
+   "muc_do": "nang"
+  }
+ ]
+}

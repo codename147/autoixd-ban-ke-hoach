@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Soát hợp đồng · AutoIXD</title>
+  <link rel="stylesheet" href="/giao_dien.css">
+  <link rel="stylesheet" href="/ai_tay/hoi_ai_web.css">
+  <link rel="stylesheet" href="soat_hop_dong.css">
+  <script defer src="/ai_tay/hoi_ai_web.js"></script>
+  <script defer src="soat_hop_dong.js"></script>
+</head>
+<body>
+<main class="shd">
+  <h1>Soát hợp đồng</h1>
+  <p class="mo">Đối chiếu điều khoản và đơn giá trong hợp đồng, phụ lục, đơn đặt hàng.</p>
+
+  <div class="m-tab" role="tablist" aria-label="Kiểu soát">
+    <button type="button" role="tab" id="tab-dk" aria-controls="trang-dk" aria-selected="true" class="btn compact primary">Soát điều khoản</button>
+    <button type="button" role="tab" id="tab-dg" aria-controls="trang-dg" aria-selected="false" class="btn compact ghost">Soát đơn giá</button>
+  </div>
+
+  <!-- TAB 1: ĐIỀU KHOẢN -->
+  <div id="trang-dk" role="tabpanel" aria-labelledby="tab-dk">
+    <div class="vao">
+      <section class="panel the">
+        <div class="hang"><h2>1. Hợp đồng, phụ lục cần soát</h2><button type="button" class="btn ghost compact" data-chon="dk">Chọn tệp…</button></div>
+        <div id="ds-dk"></div>
+        <p class="mo">Nhận PDF, Word. Bản scan sẽ đọc bằng OCR.</p>
+      </section>
+      <section class="panel the">
+        <h2>2. Mẫu gốc</h2>
+        <label>Danh sách điều khoản đã duyệt
+          <select class="input" id="quy-tac"></select>
+        </label>
+        <div class="hang"><span class="mo" id="qt-mo"></span><button type="button" class="btn ghost compact" data-chon="qt">Tải tệp quy tắc…</button></div>
+      </section>
+      <section class="panel the">
+        <h2>3. Soát</h2>
+        <button type="button" class="btn primary" id="soat-dk">Soát</button>
+        <p class="mo" id="tt-dk" role="status">Chọn hợp đồng trước, phụ lục sau rồi bấm Soát.</p>
+      </section>
+    </div>
+
+    <section class="panel the" aria-labelledby="bang-rui-ro">
+      <div class="hang">
+        <h2 id="bang-rui-ro">Bảng rủi ro</h2>
+        <div class="m-tab" style="margin:0" role="group" aria-label="Lọc theo mức">
+          <button type="button" class="btn compact primary" data-loc="" aria-pressed="true">Tất cả (0)</button>
+          <button type="button" class="btn compact ghost" data-loc="Nặng" aria-pressed="false">Nặng (0)</button>
+          <button type="button" class="btn compact ghost" data-loc="Vừa" aria-pressed="false">Vừa (0)</button>
+          <button type="button" class="btn compact ghost" data-loc="Nhẹ" aria-pressed="false">Nhẹ (0)</button>
+        </div>
+      </div>
+      <div class="cuon">
+        <table>
+          <thead><tr>
+            <th style="width:7%">Mức</th><th style="width:12%">Điều khoản</th><th style="width:7%">Trang</th>
+            <th style="width:24%">Mẫu gốc</th><th style="width:24%">Trong hợp đồng</th><th style="width:26%">Đề xuất sửa</th>
+          </tr></thead>
+          <tbody id="dong-rui-ro"></tbody>
+        </table>
+      </div>
+      <div class="hang tep"><span class="tomtat" id="tom-tat">Tóm tắt các điểm chính cần thương lượng (tuỳ chọn). Bảng rủi ro không phụ thuộc phần này.</span>
+        <button type="button" class="btn ghost compact" id="nho-ai" disabled>Nhờ AI tóm tắt</button>
+        <button type="button" class="btn ghost compact" data-chon="json" id="tai-json" hidden>Tải câu trả lời .json…</button>
+      </div>
+      <div class="chan">
+        <span class="mo">Số trang là trang trong tệp ghi bên dưới (HĐ hoặc phụ lục).</span>
+        <div class="hang"><button type="button" class="btn" data-xuat="dk:html" disabled>Xuất HTML</button><button type="button" class="btn primary" data-xuat="dk:xlsx" disabled>Xuất Excel</button></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 2: ĐƠN GIÁ -->
+  <div id="trang-dg" role="tabpanel" aria-labelledby="tab-dg" hidden>
+    <div class="vao">
+      <section class="panel the">
+        <div class="hang"><h2>1. Hợp đồng nguyên tắc, phụ lục</h2><button type="button" class="btn ghost compact" data-chon="goc">Chọn tệp…</button></div>
+        <label>Nguồn giá gốc
+          <select class="input" id="nguon"><option value="hop_dong">Hợp đồng, phụ lục</option><option value="bao_gia">Báo giá</option></select>
+        </label>
+        <div id="ds-goc"></div>
+        <p class="mo">Bản scan sẽ đọc bằng OCR. Ngày hiệu lực đọc từ tệp.</p>
+      </section>
+      <section class="panel the">
+        <div class="hang"><h2>2. Chứng từ cần soát</h2><button type="button" class="btn ghost compact" data-chon="ct">Chọn tệp…</button></div>
+        <div id="ds-ct"></div>
+        <p class="mo">Đơn đặt hàng, báo giá hoặc phụ lục (PDF, Word, Excel). Các chứng từ nạp cùng lúc được coi là của một nhà cung cấp.</p>
+      </section>
+      <section class="panel the">
+        <h2>3. Điều kiện soát</h2>
+        <label>Ngày chốt đơn giá <input class="input" type="date" id="ngay-chot"></label>
+        <label>Ngưỡng lệch (%) <input class="input" type="number" min="0" step="0.1" value="0" id="nguong"></label>
+        <button type="button" class="btn primary" id="soat-dg">Soát</button>
+        <p class="mo" id="tt-dg" role="status"></p>
+      </section>
+    </div>
+
+    <section class="panel the" aria-labelledby="bang-don-gia">
+      <div class="hang">
+        <h2 id="bang-don-gia">Đối chiếu đơn giá</h2>
+        <div class="hang" id="dem"></div>
+      </div>
+      <div id="tai-lieu" class="notice-box" hidden></div>
+      <div class="cuon">
+        <table>
+          <thead><tr>
+            <th>Mã</th><th>Tên hàng</th><th>ĐVT</th><th class="so">Đơn giá hiệu lực (đ)</th><th>Theo</th>
+            <th class="so">Đơn giá chứng từ (đ)</th><th class="so">Lệch %</th><th>Cờ</th>
+          </tr></thead>
+          <tbody id="dong-don-gia"></tbody>
+        </table>
+      </div>
+      <div class="chan">
+        <span class="mo">Đơn giá hiệu lực lấy theo phụ lục mới nhất có hiệu lực đến ngày chốt.</span>
+        <div class="hang"><button type="button" class="btn" data-xuat="dg:html" disabled>Xuất HTML</button><button type="button" class="btn primary" data-xuat="dg:xlsx" disabled>Xuất Excel</button></div>
+      </div>
+    </section>
+  </div>
+  <input type="file" id="chon-dk" accept=".pdf,.docx,.xlsx,.xlsm" multiple hidden>
+  <input type="file" id="chon-goc" accept=".pdf,.docx,.xlsx,.xlsm" multiple hidden>
+  <input type="file" id="chon-ct" accept=".pdf,.docx,.xlsx,.xlsm" multiple hidden>
+  <input type="file" id="chon-qt" accept=".json" hidden>
+  <input type="file" id="chon-json" accept=".json,.txt" hidden>
+</main>
+</body>
+</html>

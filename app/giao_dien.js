@@ -850,8 +850,7 @@ function openFolderBrowser(targetInputId) {
 const trang = [
   ['base-request', 'Base Request', 'clipboard', 'Tổng hợp tiến độ duyệt và thời gian xử lý của tất cả đề xuất.', renderBaseRequest],
   ['lap-bao-cao', 'Lập báo cáo', 'draft', 'Lập báo cáo theo mẫu, báo cáo ngày, báo cáo tháng.', () => ''],
-  ['soat-hop-dong', 'Soát hợp đồng', 'scan', 'Soát điều khoản, đơn giá hợp đồng và phụ lục.',
-    () => '<section class="panel card quiet-panel"><h2>Sắp có</h2><p class="evidence">Module Soát hợp đồng sẽ được bổ sung sau.</p></section>'],
+  ['soat-hop-dong', 'Soát hợp đồng', 'scan', 'Soát điều khoản, đơn giá hợp đồng và phụ lục.', () => ''],
   ['gia-vat-tu', 'Dữ liệu giá vật tư', 'wallet', 'Dữ liệu giá vật tư dùng chung.',
     () => '<section class="panel card quiet-panel"><h2>Sắp có</h2><p class="evidence">Kho giá vật tư dùng chung phục vụ lập tờ trình, khảo sát giá (đầu việc 3).</p></section>']
 ];
@@ -900,7 +899,7 @@ try {
 }
 applyResolvedTheme();
 updateThemeControls();
-systemTheme.addEventListener('change', () => { if (theme === 'system') { applyResolvedTheme(); guiKhung(); } });
+systemTheme.addEventListener('change', () => { if (theme === 'system') applyResolvedTheme(); });
 themeControls.forEach(control => control.addEventListener('click', () => setTheme(control.dataset.themeChoice)));
 
 const historyKey = 'boNoiNghiepDepth';
@@ -922,22 +921,26 @@ if (location.protocol === 'http:') {
   }
 }
 
-let khungBaoCao = null;
-let moduleBaoCao = null;
+const moduleTheoTrang = new Map([
+  ['lap-bao-cao', 'lap_bao_cao'],
+  ['soat-hop-dong', 'soat_hop_dong']
+]);
+const khungModule = new Map();
+let danhSachModule = [];
 
-function guiKhung() {
-  khungBaoCao?.contentWindow?.postMessage({ loai: 'autoixd-module', theme: root.dataset.theme, token: sessionToken }, location.origin);
-}
-
-function moBaoCao() {
-  if (khungBaoCao || !moduleBaoCao) return;
-  khungBaoCao = document.createElement('iframe');
-  khungBaoCao.className = 'module-frame panel';
-  khungBaoCao.title = moduleBaoCao.ten;
-  khungBaoCao.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-downloads allow-popups');
-  khungBaoCao.addEventListener('load', guiKhung);
-  khungBaoCao.src = moduleBaoCao.web + '?theme=' + encodeURIComponent(root.dataset.theme);
-  byId('view-lap-bao-cao').append(khungBaoCao);
+function moModule(trangId) {
+  const ma = moduleTheoTrang.get(trangId);
+  if (!ma || khungModule.has(trangId)) return;
+  const muc = danhSachModule.find(muc => muc.id === ma && muc.bat && muc.web);
+  if (!muc) return;
+  const frame = document.createElement('iframe');
+  frame.className = 'module-frame panel';
+  frame.title = muc.ten;
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-downloads allow-popups');
+  frame.addEventListener('load', () => guiNguCanhModule(frame, true));
+  frame.src = muc.web + '?theme=' + encodeURIComponent(root.dataset.theme);
+  khungModule.set(trangId, frame);
+  byId(`view-${trangId}`).append(frame);
 }
 
 function readRoute() {
@@ -958,7 +961,7 @@ function readRoute() {
   pageTitle.textContent = route.title;
   byId('page-description').textContent = route.description;
   if (live && route.id === 'cau-hinh') window.napCauHinhAI?.();
-  if (live && route.id === 'lap-bao-cao') moBaoCao();
+  if (live) moModule(route.id);
   if (live && route.id === 'base-request') checkBaseRequestAutoJson(false);
 }
 
@@ -980,11 +983,13 @@ back.addEventListener('click', () => {
   else navigate(defaultHash);
 });
 window.addEventListener('message', event => {
-  if (event.origin !== location.origin || !khungBaoCao || event.source !== khungBaoCao.contentWindow) return;
+  if (event.origin !== location.origin) return;
+  const frame = [...khungModule.values()].find(frame => event.source === frame.contentWindow);
+  if (!frame) return;
   if (event.data?.loai === 'autoixd-mo-cau-hinh-ai') navigate(configHash);
   else if (event.data?.loai === 'autoixd-module-height') {
     const h = Number(event.data.height || 0);
-    if (Number.isFinite(h) && h >= 300) khungBaoCao.style.height = Math.min(6000, Math.max(620, Math.ceil(h + 24))) + 'px';
+    if (Number.isFinite(h) && h >= 300) frame.style.height = Math.min(6000, Math.max(620, Math.ceil(h + 24))) + 'px';
   }
 });
 readRoute();
@@ -1107,8 +1112,8 @@ async function connect() {
   byId('base-request-note').textContent = 'Tắt mặc định. Chỉ đọc tệp JSON thu thập từ trình duyệt, không đăng nhập hay lưu mật khẩu/cookie hay gửi thông tin nội bộ lên mạng.';
   if (currentRoute.id === 'cau-hinh') window.napCauHinhAI?.();
   api('modules').then(result => {
-    moduleBaoCao = result.modules.find(muc => muc.id === 'lap_bao_cao' && muc.bat);
-    if (currentRoute.id === 'lap-bao-cao') moBaoCao();
+    danhSachModule = result.modules;
+    moModule(currentRoute.id);
   }).catch(error => showToast(error.message));
   try {
     config = (await api('cau-hinh')).cau_hinh;
