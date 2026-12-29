@@ -41,7 +41,7 @@ class TestCspModule(unittest.TestCase):
             return resp.status, dict(resp.headers.items())
 
     def test_csp_module_cho_phep_anh_data(self):
-        ma_module, headers_module = self._get("/module/tra_cuu_ho_so/web/index.html")
+        ma_module, headers_module = self._get("/module/lap_bao_cao/web/index.html")
         self.assertEqual(ma_module, 200)
         csp_module = headers_module.get("Content-Security-Policy", "")
         self.assertIn("img-src 'self' blob: data:", csp_module)

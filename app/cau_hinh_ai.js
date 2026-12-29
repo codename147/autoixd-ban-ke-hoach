@@ -123,7 +123,7 @@
       formMang.elements.may_chu.value = ai_mang.may_chu;
       formMang.elements.cong.value = ai_mang.cong;
       document.getElementById('cau-hinh-mang-ai').hidden = false;
-      status.textContent = 'Bật agent đã cài trên máy và chọn model để dùng trong Lập báo cáo và Hỏi đáp & Tra cứu hồ sơ.';
+      status.textContent = 'Bật agent đã cài trên máy và chọn model để dùng trong Lập báo cáo.';
     } catch (loi) {
       status.textContent = loi.message;
     } finally {

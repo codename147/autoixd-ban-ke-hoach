@@ -83,86 +83,8 @@ class TestMayChu(unittest.TestCase):
         wb.close()
         return tep
 
-    def test_nghiem_thu_coc_doc_va_xuat_xlsx(self):
-        api = "nghiem-thu-coc/"
-        self.assertEqual(self.api(api + "mau")["mau"], [])
-        tep_mau = self.tao_xlsx_coc(
-            ["{{ cọc }}", "{{ chieu_dai }}", "{{nguoi_ky}}", "{{ngay}}", "=B1+1", "{{ghi_chu}}"],
-            ten="Mẫu.xlsx",
-        )
-        mau = self.api(api + "mau", self.tai_len(tep_mau.name, tep_mau.read_bytes()))["mau"]
-        self.assertEqual(len(mau["the"]), 5)
-        self.assertEqual(self.api(api + "mau")["mau"], [mau])
-        tep = self.tao_xlsx_coc(["Cọc", "Chiều   dài"], ["../A/B", 0], ["../a\\b", None])
-        bang = self.api(api + "doc", {"duong_dan": str(tep)})
-        self.assertEqual(bang["cot"], [
-            {"ten": "Cọc", "khoa": "coc"}, {"ten": "Chiều   dài", "khoa": "chieu_dai"},
-        ])
-        self.assertEqual(bang["hang"], [
-            {"coc": "../A/B", "chieu_dai": "0"}, {"coc": "../a\\b", "chieu_dai": ""},
-        ])
-        self.assertEqual(self.api(api + "doc", self.tai_len(tep.name, tep.read_bytes())), bang)
-        self.api(api + "thong-tin", {"thong_tin": {"nguoi_ky": "Nguyễn Văn A"}})
-        bang["hang"][0]["ghi_chu"] = "Đã bổ sung"
-        payload = {"ma_mau": mau["ma"], "cot_ten": "coc", "hang": bang["hang"]}
-        xuat = self.api(api + "xuat", payload)
-        self.assertEqual(xuat["can_xem"], 1)
-        self.assertTrue(xuat["ten_tep"].endswith(".zip"))
-        with ZipFile(io.BytesIO(base64.b64decode(xuat["noi_dung_base64"]))) as goi:
-            ten = goi.namelist()
-            self.assertEqual(len({t.casefold() for t in ten}), 2)
-            for idx, t in enumerate(ten):
-                self.assertRegex(t, r"^BBNT_Coc-khoan-nhoi_[^/\\:]+_\d{8}\.xlsx$")
-                with io.BytesIO(goi.read(t)) as source:
-                    wb = load_workbook(source)
-                    self.assertEqual(wb.active["B1"].value, 0 if idx == 0 else "[?]")
-                    self.assertEqual(wb.active["C1"].value, "Nguyễn Văn A")
-                    self.assertEqual(wb.active["D1"].value, datetime.now().strftime("%d/%m/%Y"))
-                    self.assertEqual(wb.active["E1"].value, "=B1+1")
-                    self.assertEqual(wb.active["F1"].value, "Đã bổ sung" if idx == 0 else "[?]")
-                    self.assertNotEqual(wb.properties.creator, "openpyxl")
-                    wb.close()
 
-    def test_nghiem_thu_coc_docx_va_thong_tin_theo_cong_truong(self):
-        api = "nghiem-thu-coc/"
-        self.api("cau-hinh", {"cong_truong": [
-            {"id": "ct_a", "ten": "Công trường A"}, {"id": "ct_b", "ten": "Công trường B"},
-        ]})
-        for ma, ten in [("", "Dự án chung"), ("ct_a", "Dự án A"), ("ct_b", "Dự án B")]:
-            self.api(api + "thong-tin", {"cong_truong": ma, "thong_tin": {"du_an": ten}})
-        self.assertEqual(self.api(api + "thong-tin?cong_truong=ct_b")["thong_tin"]["du_an"], "Dự án B")
-        self.assertEqual(self.api(api + "thong-tin")["thong_tin"]["du_an"], "Dự án chung")
-        raw = io.BytesIO()
-        with ZipFile(raw, "w") as goi:
-            goi.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/'
-                         'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>{{du_an}} {{coc}}</w:t>'
-                         '</w:r></w:p></w:body></w:document>')
-        mau = self.api(api + "mau", self.tai_len("BBNT.docx", raw.getvalue()))["mau"]
-        payload = {"cong_truong": "ct_a", "ma_mau": mau["ma"], "cot_ten": "coc", "hang": [{"coc": "M1-C1"}]}
-        for _ in range(2):
-            xuat = self.api(api + "xuat", payload)
-            self.assertRegex(xuat["ten_tep"], r"^BBNT_Coc-khoan-nhoi_M1-C1_\d{8}\.docx$")
-            self.assertEqual(xuat["can_xem"], 0)
-            with ZipFile(io.BytesIO(base64.b64decode(xuat["noi_dung_base64"]))) as goi:
-                self.assertIn("Dự án A M1-C1", goi.read("word/document.xml").decode())
 
-    def test_nghiem_thu_coc_du_lieu_sai(self):
-        api = "nghiem-thu-coc/"
-        tep = self.tao_xlsx_coc(["Cọc", "Coc"], ["C01", 1])
-        raw = tep.read_bytes()
-        for ten, noi_dung in [("mau.csv", raw), ("../mau.xlsx", raw), ("mau.xlsx", b"khong phai excel")]:
-            self.api(api + "mau", self.tai_len(ten, noi_dung), trang_thai=400)
-        macro = io.BytesIO(raw)
-        with ZipFile(macro, "a") as goi:
-            goi.writestr("xl/vbaProject.bin", b"macro gia lap")
-        self.assertIn("macro", self.api(api + "mau", self.tai_len("mau.xlsx", macro.getvalue()),
-                                        trang_thai=400)["loi"])
-        self.api(api + "doc", self.tai_len(tep.name, raw), trang_thai=400)
-        self.api(api + "doc", self.tai_len("du-lieu.xlsx", b"khong phai excel"), trang_thai=400)
-        self.api(api + "doc", {"duong_dan": str(self.goc / ".." / "ngoai.xlsx")}, trang_thai=400)
-        self.api(api + "xuat", {"ma_mau": "../mau", "hang": []}, trang_thai=400)
-        self.api(api + "thong-tin", {"thong_tin": {"du_an": []}}, trang_thai=400)
-        self.api(api + "thong-tin?cong_truong=../ngoai", trang_thai=400)
 
     def tao_excel(self):
         tep = self.goc / "mau.xlsx"
@@ -205,7 +127,7 @@ class TestMayChu(unittest.TestCase):
         ma, html = self.gui("/")
         self.assertEqual(ma, 200)
         self.assertFalse(self.token in html, "HTML chứa bí mật phiên")
-        for dia_chi in ("trang-thai", "cau-hinh", "so-cong-truong"):
+        for dia_chi in ("trang-thai", "cau-hinh", "modules"):
             self.api(dia_chi, token=False, trang_thai=403)
             self.api(dia_chi, headers={"X-Bo-Token": "sai"}, trang_thai=403)
             self.api(dia_chi)
@@ -250,38 +172,7 @@ class TestMayChu(unittest.TestCase):
                 self.assertEqual(main(), 0)
         self.assertGreater(tao.call_args.args[0], cong)
 
-    def test_cau_hinh_sai_kieu_danh_sach_khong_lam_hong_tong_quan(self):
-        self.tep_cau_hinh.write_text(json.dumps({"cong_truong": 1, "module_bat": []}), encoding="utf-8")
-        cau_hinh = self.api("cau-hinh")["cau_hinh"]
-        self.assertEqual((cau_hinh["cong_truong"], cau_hinh["module_bat"]), ([], {}))
-        self.api("tong-quan")
-        self.api("so-cong-truong/ghi-tay")
 
-    def test_cau_hinh_va_so_cong_truong_chi_doc_nguon_du_an(self):
-        kq = self.api("cau-hinh")
-        self.assertEqual(kq["cau_hinh"]["du_lieu"], "")
-        nhat_ky = self.api("so-cong-truong")
-        self.assertEqual(nhat_ky["nhat_ky"], [])
-        self.assertIn("cấu hình", nhat_ky["goi_y"])
-        da_mat = self.goc / "chua_co"
-        da_mat.mkdir()
-        self.api("cau-hinh", {"du_lieu": str(self.goc), "cad": str(da_mat),
-                              "nhat_ky_zalo": str(self.goc), "mo_cung_windows": True})
-        da_mat.rmdir()
-        with tao_may_chu(0, cau_hinh=self.tep_cau_hinh, phien=self.phien) as khac:
-            self.assertTrue(khac.ung_dung.doc_cau_hinh()["mo_cung_windows"])
-        module = self.api("trang-thai")["module"]
-        self.assertTrue(module["du_lieu"]["ton_tai"])
-        self.assertFalse(module["cad"]["ton_tai"])
-        self.assertTrue(module["k95"]["san_sang"])
-        (self.goc / "chat_rieng.md").write_text("[08:00] NGUOI_MAU: Mục riêng mẫu.", encoding="utf-8")
-        self.assertEqual(self.api("so-cong-truong")["nhat_ky"], [])
-        tep = self.goc / "DAILY_REPORT_20300101.md"
-        dong = {"ngay": "2030-01-01", "gio": "08:00", "nhom": "accept", "noi_dung": "Nghiệm thu mẫu."}
-        tep.write_text("# Báo cáo 2030-01-01\n[08:00] NGUOI_MAU: Nghiệm thu mẫu.\n", encoding="utf-8")
-        truoc = tep.read_bytes()
-        self.assertEqual(self.api("so-cong-truong")["nhat_ky"], [dong])
-        self.assertEqual(tep.read_bytes(), truoc)
 
     def test_luu_thu_muc_khong_ton_tai_hoac_tuong_doi_bi_tu_choi(self):
         thieu = str(self.goc / "khong_ton_tai")
@@ -306,22 +197,6 @@ class TestMayChu(unittest.TestCase):
         self.assertTrue(kq["cau_hinh"]["mo_cung_windows"])
         self.assertEqual(kq["cau_hinh"]["du_lieu"], str(mat))
 
-    def test_k95_nhap_duong_dan_va_nguong_phan_tram(self):
-        tep = self.tao_excel()
-        self.api("cau-hinh", {"du_lieu": str(self.goc)})
-        kq = self.api("k95/doc", {"duong_dan": str(tep)})
-        self.assertTrue(kq["khop_tong"])
-        self.assertEqual(kq["tong"], "90")
-        self.assertEqual(kq["dong_tong"], 21)
-        dat, lech = kq["doan"]
-        self.assertEqual(dat["coc"], "C01")
-        self.assertEqual(dat["coc_cuoi"], "C02")
-        self.assertIn("Km00+010.00", dat["ly_trinh"])
-        self.assertEqual([dat[k] for k in ("dien_tich_tk", "dien_tich_tc", "dien_tich_nt")], ["2", "3", "4"])
-        self.assertEqual(float(dat["lech_tc_nt"]), 0.5)
-        self.assertEqual(float(dat["lech_tk_nt"]), 5)
-        self.assertEqual(dat["ket_qua"], "ĐẠT")
-        self.assertEqual(lech["ket_qua"], "LỆCH")
 
     def test_lam_sach_khong_ghi_de_va_yeu_cau_xac_nhan(self):
         tep = self.goc / "mau.xlsx"
@@ -357,31 +232,15 @@ class TestMayChu(unittest.TestCase):
         for name in ("out/../mau.xlsx", "../mau.xlsx", r"..\mau.xlsx", "mau.exe",
                      r"R:\mau.xlsx", r"\\may-mau\share\mau.xlsx", "mau.xlsx:du_lieu"):
             with self.subTest(name=name):
-                self.api("k95/doc", {"duong_dan": name}, trang_thai=400)
-        self.api("k95/doc", {"duong_dan": str(self.tao_excel())}, trang_thai=400)
-        self.api("k95/doc", self.tai_len("../mau.xlsx", b"du lieu mau"), trang_thai=400)
-        self.api("k95/doc", self.tai_len("hong.xlsx", b"du lieu mau"), trang_thai=400)
-        self.api("k95/doc", {"tai_len": {"ten": "mau.xlsx", "base64": "%%"}}, trang_thai=400)
+                self.api("kiem-file/cong-thuc", {"duong_dan": name}, trang_thai=400)
+        self.api("kiem-file/cong-thuc", {"duong_dan": str(self.tao_excel())}, trang_thai=400)
+        self.api("kiem-file/cong-thuc", self.tai_len("../mau.xlsx", b"du lieu mau"), trang_thai=400)
+        self.api("kiem-file/cong-thuc", self.tai_len("hong.xlsx", b"du lieu mau"), trang_thai=400)
+        self.api("kiem-file/cong-thuc", {"tai_len": {"ten": "mau.xlsx", "base64": "%%"}}, trang_thai=400)
         with patch("app.may_chu.TOI_DA_TEP", 3):
-            self.api("k95/doc", self.tai_len("mau.xlsx", b"ABCD"), trang_thai=400)
+            self.api("kiem-file/cong-thuc", self.tai_len("mau.xlsx", b"ABCD"), trang_thai=400)
 
-    def test_k95_thieu_sheet_va_cong_cu_chua_cau_hinh_bao_ro(self):
-        wb = Workbook()
-        tep = self.goc / "thieu_sheet.xlsx"
-        wb.save(tep)
-        wb.close()
-        kq = self.api("k95/doc", self.tai_len(tep.name, tep.read_bytes()), trang_thai=400)
-        self.assertIn("sheet Khoi luong", kq["loi"])
-        kq = self.api("mo-cong-cu", {"module": "tra_cuu"}, trang_thai=400)
-        self.assertIn("Cấu hình", kq["loi"])
 
-    def test_mo_cong_cu_da_cau_hinh(self):
-        self.api("cau-hinh", {"dung_de": str(self.goc)})
-        with patch("app.may_chu.os.startfile", create=True) as start:
-            self.api("mo-cong-cu", {"module": "dung_de"})
-            start.assert_called_with(str(self.goc))
-            self.api("mo-cong-cu", {"module": "cad"}, trang_thai=400)
-            self.assertEqual(start.call_count, 1)
 
     def test_base_request_api_bat_nhap_va_xuat(self):
         self.api("base-request", token=False, trang_thai=403)

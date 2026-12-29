@@ -14,7 +14,6 @@ GOC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GOC))
 
 from app import cau_hinh_tim, may_chu
-from modules.tra_cuu_ho_so import module as mod_tchs
 
 
 class TestCauHinhTim(unittest.TestCase):
@@ -147,53 +146,7 @@ class TestCauHinhTim(unittest.TestCase):
         with self.assertRaises(may_chu.LoiNguoiDung):
             app.luu_cau_hinh({"tra_cuu": str(con)})
 
-    def test_tra_cuu_cau_hinh_cu_khong_co_dau_xac_nhan(self):
-        app = self._app_tach_rieng()
-        tra_cuu = self.tao_thu_muc("ben_ngoai/TraCuuHoSo")
-        (tra_cuu / "cli_tracuu.py").touch()
-        self.enterContext(patch.dict(may_chu.os.environ, {"BO_TRA_CUU": ""}))
-        app.cong_cu_tin_cay["tra_cuu"] = ""
-        app.tep_cau_hinh.write_text(json.dumps({"tra_cuu": str(tra_cuu)}), encoding="utf-8")
-        ctx = may_chu.quan_ly_module.NguCanh(app.phien, app.doc_cau_hinh(), {}, app.goc_tin_cay)
-        with self.subTest("module"):
-            self.assertIsNone(mod_tchs._tim_thu_muc_tra_cuu(ctx)[0])
-        with self.subTest("luu lai"), self.assertRaises(may_chu.LoiNguoiDung):
-            app.luu_cau_hinh({"tra_cuu": str(tra_cuu)})
 
-        dau = "tra_cuu_da_xac_nhan"
-        with self.assertRaises(may_chu.LoiNguoiDung):
-            app.luu_cau_hinh({"tra_cuu": str(tra_cuu), dau: str(tra_cuu)})
-        app.luu_cau_hinh({"tra_cuu": str(tra_cuu), "xac_nhan_chay_tra_cuu": True})
-        ctx.cau_hinh.update(app.doc_cau_hinh())
-        with self.subTest("da xac nhan"):
-            self.assertEqual(ctx.cau_hinh[dau], str(tra_cuu))
-            self.assertEqual(mod_tchs._tim_thu_muc_tra_cuu(ctx), (tra_cuu, ""))
-
-        con = self.tao_thu_muc("ben_ngoai/TraCuuHoSo/con_phu")
-        (con / "cli_tracuu.py").touch()
-        ctx.cau_hinh["tra_cuu"] = str(con)
-        self.assertIsNone(mod_tchs._tim_thu_muc_tra_cuu(ctx)[0])
-
-        tin_cay = self.tao_thu_muc("ung_dung/out/TraCuuHoSo")
-        app.luu_cau_hinh({"tra_cuu": str(tin_cay)})
-        self.assertFalse(app.doc_cau_hinh()[dau])
-        with self.assertRaises(may_chu.LoiNguoiDung):
-            app.luu_cau_hinh({"tra_cuu": str(tra_cuu)})
-
-    def test_tra_cuu_giu_cac_nguon_tin_cay_san_co(self):
-        tc_env = self.tao_thu_muc("ben_ngoai/TraCuuHoSo")
-        with patch.dict(may_chu.os.environ, {"BO_TRA_CUU": str(tc_env)}):
-            app = self._app_tach_rieng()
-            ctx = may_chu.quan_ly_module.NguCanh(app.phien, {}, {}, app.goc_tin_cay + app.goc_cong_cu)
-            for tep in (tc_env, *(self.tao_thu_muc(f"ung_dung/{ten}/TraCuuHoSo")
-                                  for ten in ("links", "ngoai", "out"))):
-                with self.subTest(tep=tep):
-                    (tep / "cli_tracuu.py").touch()
-                    if tep == tc_env:
-                        self.assertEqual(mod_tchs._tim_thu_muc_tra_cuu(ctx), (tep, ""))
-                    app.luu_cau_hinh({"tra_cuu": str(tep)})
-                    ctx.cau_hinh.update(app.doc_cau_hinh())
-                    self.assertEqual(mod_tchs._tim_thu_muc_tra_cuu(ctx), (tep, ""))
 
     def test_bo_data_khong_cho_luu_thu_muc_bao_ve(self):
         self._app_tach_rieng()

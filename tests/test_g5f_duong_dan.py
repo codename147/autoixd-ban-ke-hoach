@@ -21,22 +21,6 @@ class TestDuongDan(unittest.TestCase):
         self.phien = self.goc / "phien"
         self.app = may_chu.UngDung(self.config, self.phien)
 
-    def test_chi_mo_exe_tin_cay_va_tu_choi_duoi_khac(self):
-        for duoi in (".exe", ".lnk", ".txt"):
-            tep = self.goc / f"mau{duoi}"
-            tep.touch()
-            self.config.write_text(json.dumps({"dung_de": str(tep)}), encoding="utf-8")
-            with self.subTest(duoi=duoi), patch.object(may_chu.os, "startfile", create=True) as mo:
-                with self.assertRaises(may_chu.LoiNguoiDung):
-                    self.app.mo_cong_cu({"module": "dung_de"})
-                mo.assert_not_called()
-        tep = self.goc / "mau.exe"
-        with (patch.dict(os.environ, {"BO_CONG_CU": str(tep)}),
-              patch.object(may_chu.os, "startfile", create=True) as mo):
-            self.config.write_text(json.dumps({"dung_de": str(tep)}), encoding="utf-8")
-            self.app = may_chu.UngDung(self.config, self.phien)
-            self.app.mo_cong_cu({"module": "dung_de"})
-            mo.assert_called_once_with(str(tep))
 
     def test_unc_bi_chan_truoc_khi_resolve(self):
         for tep in (r"/\may-mau\share\mau.csv", r"\/may-mau/share/mau.csv"):
@@ -90,16 +74,3 @@ class TestDuongDan(unittest.TestCase):
         self.assertEqual(list(dich.iterdir()), [tep])
         self.assertEqual(tep.read_text(encoding="utf-8"), "mau")
 
-    def test_khong_chay_mo_app_bat_tu_thu_muc_du_lieu(self):
-        thu_muc_dl = self.goc / "du_lieu_bat"
-        thu_muc_dl.mkdir()
-        (thu_muc_dl / "MO_APP.bat").write_text("@echo off\n", encoding="utf-8")
-        self.config.write_text(json.dumps({"dung_de": str(thu_muc_dl)}), encoding="utf-8")
-        with patch.object(may_chu.os, "startfile", create=True) as mo:
-            self.app.mo_cong_cu({"module": "dung_de"})
-            mo.assert_called_once_with(str(thu_muc_dl))
-        with (patch.dict(os.environ, {"BO_CONG_CU": str(thu_muc_dl)}),
-              patch.object(may_chu.os, "startfile", create=True) as mo):
-            app_tin_cay = may_chu.UngDung(self.config, self.phien)
-            app_tin_cay.mo_cong_cu({"module": "dung_de"})
-            mo.assert_called_once_with(str(thu_muc_dl / "MO_APP.bat"))

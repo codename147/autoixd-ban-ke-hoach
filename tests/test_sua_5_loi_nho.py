@@ -11,8 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from app import may_chu
-from modules.tra_cuu_ho_so import module as mod_tra_cuu
-from tools import nhat_ky_cong_truong, project_contamination_guard
+from tools import project_contamination_guard
 
 
 class TestSua5LoiNho(unittest.TestCase):
@@ -51,23 +50,7 @@ class TestSua5LoiNho(unittest.TestCase):
                 ud.base_request_nhap({"noi_dung_json": json.dumps({"schema": "base_request.v2", "ngay_lay": "2026-12-22", "yeu_cau": []})})
             self.assertIn("rỗng", str(err_rong.exception).lower())
 
-    def test_4_tra_cuu_nhat_ky_khong_khop_nham_cong_voi_cong(self):
-        ds_tin = [
-            {"ngay": "2026-12-20", "gio": "08:00", "nhom_zalo": "Nhom A", "cong_truong": "ct1",
-             "noi_dung": "Thi công mặt đường công trình và công ty họp giao ban."},
-            {"ngay": "2026-12-21", "gio": "09:00", "nhom_zalo": "Nhom A", "cong_truong": "ct1",
-             "noi_dung": "Đổ bê tông đáy cống hộp Km45."},
-        ]
-        ctx = SimpleNamespace(cau_hinh={"cong_truong": [{"id": "ct1", "ten": "CT 1"}]})
-        with patch.object(mod_tra_cuu, "_doc_so_cong_truong", return_value=ds_tin):
-            kq = mod_tra_cuu._tim_trong_nhat_ky(ctx, "cống")
-        self.assertEqual(len(kq), 1)
-        self.assertIn("cống hộp", kq[0]["doan_trich"])
 
-    def test_5_zalo_tai_zip_hong_tra_loi_nhat_ky(self):
-        with tempfile.TemporaryDirectory() as tam:
-            with self.assertRaises(nhat_ky_cong_truong.LoiNhatKy):
-                nhat_ky_cong_truong.tai_len_bao_cao("hong.zip", b"not-a-valid-zip", Path(tam))
 
 
 if __name__ == "__main__":

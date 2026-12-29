@@ -14,7 +14,7 @@ from pathlib import Path, PureWindowsPath
 from zipfile import BadZipFile
 
 from core import ai_agent
-from tools import ai_tay, nhat_ky_cong_truong, rfi_nhap
+from tools import ai_tay
 
 from .dien_mau import GIA_TRI_THIEU, tong_hop_cung, xuat_bao_cao
 from .doc_nguon import DUOI_NGUON_HO_TRO, doc_nhieu_nguon
@@ -36,7 +36,6 @@ LOG = logging.getLogger(__name__)
 
 _RE_NGAY_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
-_NHOM_NGUOC = {v: k for k, v in nhat_ky_cong_truong.NHOM_ZALO.items()}
 _KHOA_AI_TAY = threading.Lock()
 _TOI_DA_PHIEN_AI_TAY = 32
 
@@ -80,21 +79,6 @@ def _kiem_duong_dan_an_toan(tep: Path) -> Path:
     if dich != hien_tai:
         raise ValueError("Đường dẫn đã đổi đích khi chuẩn hóa.")
     return dich
-
-
-def _thu_muc_du_lieu_nhat_ky(ctx) -> Path:
-    cau_hinh = ctx.cau_hinh or {}
-    du_lieu = str(cau_hinh.get("du_lieu") or "").strip()
-    if du_lieu:
-        try:
-            goc_dl = _kiem_duong_dan_an_toan(Path(du_lieu))
-            if goc_dl.is_dir():
-                return goc_dl / "du_lieu_nhat_ky"
-        except (OSError, ValueError):
-            pass
-    phien = _thu_muc_phien(ctx)
-    goc = phien.parent.parent if phien.parent.name.startswith("module-") else phien
-    return goc / "du_lieu_nhat_ky"
 
 
 def _canh_bao_khong_the(cac_the_ngoai_vung: list[str]) -> str:
@@ -144,117 +128,6 @@ def _tao_tom_tat(ten_mau: str, muc: list[dict]) -> str:
         hau_to = f" ({nguon})" if nguon else ""
         dong.append(f"• {m['the']}: {gt}{hau_to}")
     return "\n".join(dong)
-
-
-def _tai_so_cong_truong(
-    ctx,
-    *,
-    ct_loc: list[str] | None = None,
-    ngay_loc: str | None = None,
-) -> tuple[dict, list[str]]:
-    cau_hinh = ctx.cau_hinh or {}
-    canh_bao: list[str] = []
-    thu_muc_nguon: list[Path] = []
-
-    duong_zalo = str(cau_hinh.get("nhat_ky_zalo") or "").strip()
-    da_cau_hinh = bool(duong_zalo)
-    ton_tai = False
-    if duong_zalo:
-        try:
-            goc_zalo = _kiem_duong_dan_an_toan(Path(duong_zalo))
-            if goc_zalo.is_dir():
-                ton_tai = True
-                thu_muc_nguon.append(goc_zalo)
-        except (OSError, ValueError):
-            canh_bao.append("Thư mục Nhật ký Zalo công trường không hợp lệ hoặc không an toàn.")
-
-    goc_dl = _thu_muc_du_lieu_nhat_ky(ctx)
-    thu_muc_tai_len = goc_dl / "zalo"
-    if thu_muc_tai_len.is_dir():
-        try:
-            an_toan = _kiem_duong_dan_an_toan(thu_muc_tai_len)
-            if an_toan not in thu_muc_nguon:
-                thu_muc_nguon.append(an_toan)
-        except (OSError, ValueError):
-            pass
-
-    thu_muc_ghi_tay = goc_dl / "ghi_tay"
-
-    # doc_va_gop_nhat_ky luôn gọi zalo_nhat_ky.doc_bao_cao(..., an_danh=True)
-    kq = nhat_ky_cong_truong.doc_va_gop_nhat_ky(
-        thu_muc_nguon,
-        thu_muc_ghi_tay=thu_muc_ghi_tay,
-        cong_truong=list(cau_hinh.get("cong_truong") or []),
-        nhom_cong_truong=dict(cau_hinh.get("nhom_cong_truong") or {}),
-        ct_loc=ct_loc,
-        ngay_loc=ngay_loc,
-        kiem_duong_dan=_kiem_duong_dan_an_toan,
-        da_cau_hinh_zalo=da_cau_hinh,
-        thu_muc_zalo_ton_tai=ton_tai,
-    )
-    return kq, canh_bao
-
-
-def _doc_ban_ghi_zalo(
-    ctx,
-    ma_cong_truong: str,
-    tu_ngay: str,
-    den_ngay: str,
-) -> tuple[dict | None, list[str]]:
-    canh_bao: list[str] = []
-    for nhan, val in (("Từ ngày", tu_ngay), ("Đến ngày", den_ngay)):
-        if val and not _RE_NGAY_ISO.fullmatch(val):
-            canh_bao.append(f"{nhan} không đúng định dạng YYYY-MM-DD.")
-            return None, canh_bao
-
-    ngay_don = tu_ngay if (tu_ngay and den_ngay and tu_ngay == den_ngay) else None
-    ct_loc = [ma_cong_truong] if ma_cong_truong else None
-    try:
-        kq, cb = _tai_so_cong_truong(ctx, ct_loc=ct_loc, ngay_loc=ngay_don)
-        canh_bao.extend(cb)
-    except nhat_ky_cong_truong.LoiNhatKy as exc:
-        canh_bao.append(str(exc))
-        return None, canh_bao
-    except Exception:
-        canh_bao.append("Không đọc được dữ liệu Sổ tin công trường (Zalo Sync).")
-        return None, canh_bao
-
-    loc: list[dict] = []
-    ngay_cac_tin: set[str] = set()
-    for item in kq.get("nhat_ky") or []:
-        ngay = str(item.get("ngay") or "")
-        if tu_ngay and (not ngay or ngay < tu_ngay):
-            continue
-        if den_ngay and (not ngay or ngay > den_ngay):
-            continue
-        if ngay:
-            ngay_cac_tin.add(ngay)
-        nhom_viec = str(item.get("nhom_viec") or "")
-        if not nhom_viec:
-            nhom_viec = _NHOM_NGUOC.get(str(item.get("nhom") or ""), "khac")
-        muc = dict(item)
-        muc.setdefault("nhan", nhom_viec)
-        loc.append(muc)
-
-    if len(ngay_cac_tin) > 1:
-        for muc in loc:
-            if muc.get("ngay"):
-                gio = str(muc.get("gio") or "")
-                muc["gio"] = f"{muc['ngay']} {gio}".strip()
-
-    goi_y = str(kq.get("goi_y") or "").strip()
-    if goi_y and (not loc or goi_y.startswith("[?]")):
-        canh_bao.append(goi_y)
-
-    if not loc:
-        return None, canh_bao
-
-    ngay_so = (
-        next(iter(ngay_cac_tin))
-        if len(ngay_cac_tin) == 1
-        else (f"{tu_ngay} → {den_ngay}" if tu_ngay and den_ngay else (tu_ngay or den_ngay))
-    )
-    return {"ngay": ngay_so, "tin": loc}, canh_bao
 
 
 def _chon_ai_agent(cau_hinh: dict, ma_ai: str) -> tuple[str | None, dict | None, str]:
@@ -451,17 +324,9 @@ def _chuan_bi_tong_hop(ctx, thu_muc: Path, phien_dir: Path, payload: dict):
     if not isinstance(tep_nguon_in, list):
         return None, (400, {"loi": "Danh sách tệp nguồn không hợp lệ."})
 
-    kem_zalo = bool(payload.get("kem_zalo"))
-    ma_ct = str(payload.get("ma_cong_truong") or "").strip()
-    tu_ngay = str(payload.get("tu_ngay") or "").strip()
-    den_ngay = str(payload.get("den_ngay") or "").strip()
     ghi_chu = str(payload.get("ghi_chu") or "").strip()
 
-    ban_ghi_so = None
     canh_bao: list[str] = [canh_bao_the_ngoai_vung(ngoai_vung)] if ngoai_vung else []
-    if kem_zalo:
-        ban_ghi_so, cb_zalo = _doc_ban_ghi_zalo(ctx, ma_ct, tu_ngay, den_ngay)
-        canh_bao.extend(cb_zalo)
 
     tong_byte_nguon = 0
     with tempfile.TemporaryDirectory(dir=phien_dir, prefix="lbc_src_") as tmp:
@@ -480,26 +345,12 @@ def _chuan_bi_tong_hop(ctx, thu_muc: Path, phien_dir: Path, payload: dict):
 
         nguon = doc_nhieu_nguon(
             danh_sach_tep=list(ten_hien_thi),
-            ban_ghi_so=ban_ghi_so,
             ghi_chu=ghi_chu,
             ten_hien_thi=ten_hien_thi,
         )
     canh_bao.extend(nguon.get("canh_bao") or [])
 
-    tham_so_ky = {}
-    if tu_ngay and den_ngay:
-        tham_so_ky["ky_bao_cao"] = f"{tu_ngay} → {den_ngay}"
-    elif tu_ngay or den_ngay:
-        tham_so_ky["ky_bao_cao"] = tu_ngay or den_ngay
-    if ma_ct and ma_ct != "chua_phan":  # nhóm "Chưa phân công trường" không phải tên công trường
-        ds_ct = list((ctx.cau_hinh or {}).get("cong_truong") or [])
-        ten_ct = next(
-            (c.get("ten") for c in ds_ct if isinstance(c, dict) and c.get("id") == ma_ct),
-            ma_ct,
-        )
-        tham_so_ky["ten_cong_truong"] = str(ten_ct)
-
-    muc = tong_hop_cung(ds_the, nguon, tham_so_ky=tham_so_ky)
+    muc = tong_hop_cung(ds_the, nguon)
     return (mau, ds_the, nguon, muc, canh_bao), None
 
 
@@ -517,44 +368,6 @@ def _lay_phien_ai_tay(ctx, ma_phien: str) -> dict | None:
         if not isinstance(kho, dict):
             return None
         return kho.get(ma_phien)
-
-
-def _ds_cong_truong_nguon_zalo(ctx) -> list[dict]:
-    cau_hinh = ctx.cau_hinh or {}
-    try:
-        kq, _ = _tai_so_cong_truong(ctx)
-        ds_ct = kq.get("cong_truong") or []
-        if ds_ct:
-            return [
-                {
-                    "id": str(ct.get("id") or ""),
-                    "ten": str(ct.get("ten") or ct.get("id") or ""),
-                    "so_tin": int(ct.get("so_tin") or 0),
-                }
-                for ct in ds_ct
-                if isinstance(ct, dict) and (ct.get("bat", True) or int(ct.get("so_tin") or 0) > 0)
-            ]
-        nhat_ky = kq.get("nhat_ky") or []
-        if nhat_ky:
-            return [
-                {
-                    "id": nhat_ky_cong_truong.ID_CHUA_PHAN,
-                    "ten": nhat_ky_cong_truong.TEN_CHUA_PHAN,
-                    "so_tin": len(nhat_ky),
-                }
-            ]
-        return []
-    except Exception:
-        ds_ct_cfg = list(cau_hinh.get("cong_truong") or [])
-        return [
-            {
-                "id": str(ct.get("id") or ""),
-                "ten": str(ct.get("ten") or ct.get("id") or ""),
-                "so_tin": 0,
-            }
-            for ct in ds_ct_cfg
-            if isinstance(ct, dict)
-        ]
 
 
 def xu_ly(ctx, phuong_thuc: str, duong_dan: str, du_lieu):
@@ -593,9 +406,6 @@ def xu_ly(ctx, phuong_thuc: str, duong_dan: str, du_lieu):
             if not da_xoa:
                 return 404, {"loi": "Không tìm thấy mẫu cần xóa."}
             return 200, {"ok": True}
-
-        if (phuong_thuc, duong_dan) == ("GET", "/nguon-zalo"):
-            return 200, {"cong_truong": _ds_cong_truong_nguon_zalo(ctx)}
 
         if (phuong_thuc, duong_dan) == ("POST", "/tong-hop"):
             chuan_bi, loi_cb = _chuan_bi_tong_hop(ctx, thu_muc, phien_dir, payload)
@@ -747,19 +557,6 @@ def xu_ly(ctx, phuong_thuc: str, duong_dan: str, du_lieu):
                 "noi_dung_b64": base64.b64encode(raw).decode("ascii"),
                 "mime": MIME_MAU.get(loai, "application/octet-stream"),
             }
-
-        if (phuong_thuc, duong_dan) == ("POST", "/kiem-ho-so-dinh-kem"):
-            loai_hs = str(payload.get("loai") or "trinh_duyet").strip().lower()
-            ds_tep = payload.get("danh_sach_tep")
-            nguon_trich = payload.get("nguon_trich")
-            cl_tuy_chon = payload.get("checklist")
-            kq_cl = rfi_nhap.kiem_checklist_ho_so(
-                loai_hs,
-                danh_sach_tep=ds_tep if isinstance(ds_tep, list) else [],
-                nguon_trich=nguon_trich if isinstance(nguon_trich, list) else [],
-                checklist_tuy_chon=cl_tuy_chon if isinstance(cl_tuy_chon, list) else None,
-            )
-            return 200, kq_cl
 
         return 404, {"loi": "Không tìm thấy địa chỉ yêu cầu trong module Lập báo cáo."}
     except LoiKhoMau as exc:

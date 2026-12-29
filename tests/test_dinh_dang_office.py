@@ -13,7 +13,6 @@ from openpyxl import Workbook, load_workbook
 from modules.lap_bao_cao import chuyen_dinh_dang, kho_mau
 from modules.lap_bao_cao.dien_mau import xuat_bao_cao
 from modules.lap_bao_cao.doc_nguon import doc_nhieu_nguon
-from tools import nghiem_thu_coc, nghiem_thu_k95
 
 EXCEL = {".xlsx": 51, ".xlsm": 52, ".xls": 56, ".xlsb": 50, ".xltx": 54, ".xltm": 53}
 WORD = {".docx": 16, ".docm": 13, ".dotx": 14, ".dotm": 15, ".doc": 0, ".rtf": 6, ".odt": 23}
@@ -117,18 +116,7 @@ class DinhDangOffice(unittest.TestCase):
             self.skipTest("Máy không có Excel/Word")
         return cac_tep.items()
 
-    def test_doc_so_lieu_coc_moi_dinh_dang(self):
-        for duoi, tep in self.can(self.coc):
-            with self.subTest(duoi):
-                self.assertEqual(nghiem_thu_coc.doc_bang(tep)["hang"],
-                                 [{"coc": "M1-C1", "duong_kinh": "1.2", "chieu_dai": "35.75", "ngay": "2026-11-05"}])
 
-    def test_doc_k95_moi_dinh_dang(self):
-        for duoi, tep in self.can(self.k95):
-            with self.subTest(duoi):
-                kq = nghiem_thu_k95.phan_tich(tep)
-                self.assertEqual((len(kq.doan), kq.tong, kq.khop_tong), (1, 40, True))
-                self.assertEqual(kq.doan[0].hang_muc["nguon"][0]["file"], tep.name)
 
     def test_mau_moi_dinh_dang_dien_duoc(self):
         kho = Path(self.tam.name) / "kho"
@@ -175,16 +163,6 @@ class KhongCanOffice(unittest.TestCase):
                 with ZipFile(ra) as goi:
                     self.assertEqual(goi.read(phan), b"macro gia")
 
-    def test_khong_co_office_thi_bao_cach_luu(self):
-        with mock.patch.object(chuyen_dinh_dang, "_chuyen_bang_office", return_value=False):
-            for duoi, cach in ((".xls", "Excel và lưu thành .xlsx"), (".doc", "Word và lưu thành .docx")):
-                with self.assertRaisesRegex(kho_mau.LoiKhoMau, cach):
-                    chuyen_dinh_dang.chuan_hoa_mau(b"rac", duoi)
-            with tempfile.TemporaryDirectory() as tam:
-                tep = Path(tam) / "a.xlsb"
-                tep.write_bytes(b"rac")
-                with self.assertRaisesRegex(kho_mau.LoiKhoMau, "lưu thành .xlsx"):
-                    nghiem_thu_coc.doc_bang(tep)
 
 
 if __name__ == "__main__":

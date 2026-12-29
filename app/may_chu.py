@@ -29,12 +29,11 @@ GOC = APP.parent
 if str(GOC) not in sys.path:
     sys.path.insert(0, str(GOC))
 
-from app import cau_hinh_tim, quan_ly_module, them_module
+from app import cau_hinh_tim, quan_ly_module
 from core import ai_agent
 from modules.lap_bao_cao import kho_mau
 from modules.lap_bao_cao.chuyen_dinh_dang import DUOI_BANG_TINH, DUOI_GOI_ZIP
-from tools import base_request, base_tep, excel_eval, kiem_bat_thuong_nhat_ky, kpi_tong_hop, nghiem_thu_k95, office_scrub, rfi_nhap
-from tools import nghiem_thu_coc, nhat_ky_cong_truong, project_contamination_guard, zalo_nhat_ky
+from tools import base_request, base_tep, excel_eval, office_scrub, project_contamination_guard
 from tools.money import so_thap_phan
 
 MIB = 1024 * 1024
@@ -72,7 +71,6 @@ TINH = {
     "/": ("index.html", "text/html"),
     "/index.html": ("index.html", "text/html"),
     "/giao_dien.js": ("giao_dien.js", "text/javascript"),
-    "/dinh_tuyen_module.js": ("dinh_tuyen_module.js", "text/javascript"),
     "/cau_hinh_ai.js": ("cau_hinh_ai.js", "text/javascript"),
     "/giao_dien.css": ("giao_dien.css", "text/css"),
     "/logo.png": ("logo.png", "image/png"),
@@ -606,23 +604,6 @@ class UngDung:
                     raise LoiNguoiDung("Cần xác nhận cho ứng dụng chạy chương trình trong thư mục Tra cứu này.")
                 if tra_cuu != cau_hinh["tra_cuu"] or xac_nhan is True:
                     cap_nhat[TRA_CUU_DA_XAC_NHAN] = tra_cuu if xac_nhan is True else ""
-            try:
-                if "cong_truong" in du_lieu:
-                    cap_nhat["cong_truong"] = nhat_ky_cong_truong.chuan_hoa_cong_truong(
-                        du_lieu["cong_truong"], cau_hinh.get("cong_truong")
-                    )
-                ds_ct_sau = cap_nhat.get("cong_truong", cau_hinh.get("cong_truong", []))
-                hop_le_ids = {c["id"] for c in ds_ct_sau if isinstance(c, dict) and "id" in c}
-                if "nhom_cong_truong" in du_lieu:
-                    cap_nhat["nhom_cong_truong"] = nhat_ky_cong_truong.chuan_hoa_nhom_cong_truong(
-                        du_lieu["nhom_cong_truong"], hop_le_ids
-                    )
-                elif "cong_truong" in cap_nhat:
-                    cap_nhat["nhom_cong_truong"] = nhat_ky_cong_truong.don_nhom_theo_cong_truong(
-                        cau_hinh.get("nhom_cong_truong", {}), hop_le_ids
-                    )
-            except nhat_ky_cong_truong.LoiNhatKy as exc:
-                raise LoiNguoiDung(str(exc)) from exc
             if "module_bat" in cap_nhat:
                 cu = cau_hinh["module_bat"]
                 cap_nhat["module_bat"] = (cu if isinstance(cu, dict) else {}) | cap_nhat["module_bat"]
@@ -651,62 +632,6 @@ class UngDung:
         if not dich.is_dir():
             raise LoiNguoiDung("Không tìm thấy thư mục module.")
         return dich
-
-    def _ai_dang_bat_de_them_module(self, cau_hinh, ma_chon=None):
-        # agy không dùng ở đây: cấu hình quyền của agy cho phép chạy lệnh, mà code người dùng là dữ liệu không tin cậy.
-        thu_tu = [ma for ma in ("codex", "claude") if ma in ai_agent.AGENTS]
-        dang_bat = [ma for ma in thu_tu if ai_agent.the_agent(cau_hinh, ma)["bat"]]
-        if not dang_bat:
-            raise LoiNguoiDung("Chưa bật Codex hoặc Claude. Hãy bật một trong hai ở phần cài đặt AI (agy không dùng để đọc code lạ).")
-        if ma_chon is None:
-            return dang_bat[0]
-        if ma_chon not in dang_bat:
-            raise LoiNguoiDung("AI này chưa được bật.")
-        return ma_chon
-
-    def them_module_de_xuat(self, du_lieu):
-        """Đọc thư mục code của người dùng, nhờ AI đang bật đề xuất thẻ module (chưa ghi gì)."""
-        import tempfile
-        if not isinstance(du_lieu, dict) or du_lieu.keys() - {"thu_muc", "ai"}:
-            raise LoiNguoiDung("Dữ liệu không hợp lệ.")
-        cau_hinh = self.doc_cau_hinh()
-        ma = self._ai_dang_bat_de_them_module(cau_hinh, du_lieu.get("ai"))
-        if not them_module.KHOA_DE_XUAT.acquire(blocking=False):
-            raise LoiNguoiDung("Đang đọc code cho yêu cầu trước. Hãy chờ xong rồi thử lại.")
-        try:
-            tt = them_module.doc_thu_muc(du_lieu.get("thu_muc"))
-            cfg_ai = ai_agent.cai_dat(cau_hinh, ma)
-            with tempfile.TemporaryDirectory(prefix="them_module_") as tam:
-                tra_loi = ai_agent.chay_prompt(ma, cfg_ai["model"], them_module.tao_prompt(tt), Path(tam),
-                                               thoi_han=min(int(cfg_ai.get("thoi_han_bang") or 100), 100))
-            de_xuat = them_module.kiem_de_xuat(tra_loi, tt, getattr(self, "cong_may_chu", 8765),
-                                               self.danh_sach_module.keys())
-        except (them_module.LoiThemModule, ai_agent.LoiAI) as exc:
-            raise LoiNguoiDung(str(exc)) from exc
-        finally:
-            them_module.KHOA_DE_XUAT.release()
-        return {"de_xuat": de_xuat, "thu_muc": tt["goc"], "ai": ma,
-                "so_tep": tt["so_tep"], "so_tep_da_doc": len(tt["doan"])}
-
-    def them_module_them(self, du_lieu):
-        """Ghi module từ đề xuất người dùng đã duyệt và nạp ngay vào danh sách."""
-        if not isinstance(du_lieu, dict) or du_lieu.keys() != {"de_xuat", "thu_muc"}:
-            raise LoiNguoiDung("Dữ liệu không hợp lệ.")
-        try:
-            thu_muc_nguon = them_module._kiem_thu_muc(du_lieu["thu_muc"])
-            muc = them_module.chuan_hoa_de_xuat_nguoi_dung(
-                du_lieu["de_xuat"], getattr(self, "cong_may_chu", 8765), self.danh_sach_module.keys(), thu_muc_nguon)
-            thu_muc = them_module.ghi_module(muc, str(thu_muc_nguon), GOC / "modules_nguoi_dung")
-        except (them_module.LoiThemModule, FileExistsError, ValueError) as exc:
-            raise LoiNguoiDung(str(exc)) from exc
-        cau_hinh = self.doc_cau_hinh()
-        cu = cau_hinh["thu_muc_module_them"] if isinstance(cau_hinh["thu_muc_module_them"], list) else []
-        self.luu_cau_hinh({"thu_muc_module_them": [*cu, str(thu_muc)]})
-        moi = quan_ly_module.quet(GOC / "__khong_co__", tuy_chon=cau_hinh["module_bat"],
-                                  thu_muc_them=[thu_muc], cong_may_chu=getattr(self, "cong_may_chu", 8765))
-        with self.khoa_module:
-            self.danh_sach_module.update(moi)
-        return {"module": muc["id"], "thu_muc": str(thu_muc), "loi": moi[muc["id"]].loi}
 
     def the_module(self):
         tuy_chon = self.doc_cau_hinh()["module_bat"]
@@ -837,84 +762,6 @@ class UngDung:
         gioi_han_goi(tep)
         yield tep
 
-    def k95(self, du_lieu):
-        with self.tep_vao(du_lieu, set(DUOI_BANG_TINH)) as tep:
-            try:
-                kq = nghiem_thu_k95.phan_tich(tep)
-            except ValueError as exc:
-                if "sheet Khoi luong" not in str(exc):
-                    raise
-                raise LoiNguoiDung(f"{exc}. Hãy chọn đúng tệp bảng khối lượng K95.") from exc
-        if not kq.doan:
-            raise LoiNguoiDung("Không đọc được đoạn K95 nào từ bảng khối lượng.")
-        return {"doan": [d.doi_chieu() for d in kq.doan], "tong": kq.tong,
-                "tong_sheet": kq.tong_sheet, "dong_tong": kq.dong_tong,
-                "khop_tong": kq.khop_tong, "can_kiem": kq.can_kiem}
-
-    def _kho_nghiem_thu_coc(self):
-        return duong_dan_an_toan(self.phien / "nghiem-thu-coc" / "mau")
-
-    def nghiem_thu_coc_mau(self):
-        return {"mau": [nghiem_thu_coc.ban_ghi_mau(m) for m in kho_mau.liet_ke_mau(self._kho_nghiem_thu_coc())]}
-
-    def nghiem_thu_coc_tai_mau(self, du_lieu):
-        with self.tep_vao(du_lieu, set(kho_mau.DUOI_CHO_PHEP), toi_da=kho_mau.GIOI_HAN_BYTE) as tep:
-            try:
-                nghiem_thu_coc.kiem_khong_macro(tep)
-                with tep.open("rb") as stream:
-                    noi_dung = stream.read(kho_mau.GIOI_HAN_BYTE + 1)
-                mau = kho_mau.them_mau(self._kho_nghiem_thu_coc(), "", tep.name, noi_dung)
-            except (kho_mau.LoiKhoMau, OSError):
-                raise
-            except Exception as exc:
-                raise LoiNguoiDung("Không đọc được mẫu biên bản. Hãy kiểm tra cấu trúc tệp Office.") from exc
-        return {"mau": nghiem_thu_coc.ban_ghi_mau(mau)}
-
-    def nghiem_thu_coc_doc(self, du_lieu):
-        with self.tep_vao(du_lieu, set(DUOI_BANG_TINH), toi_da=kho_mau.TOI_DA_TONG_NGUON) as tep:
-            return nghiem_thu_coc.doc_bang(tep)
-
-    def _tep_thong_tin_coc(self, cong_truong):
-        if not isinstance(cong_truong, str) or (cong_truong and (
-            not nhat_ky_cong_truong.MAU_ID_CT.fullmatch(cong_truong)
-            or not any(ct.get("id") == cong_truong and ct.get("bat", True)
-                       for ct in self.doc_cau_hinh()["cong_truong"] if isinstance(ct, dict))
-        )):
-            raise LoiNguoiDung("Công trường đã chọn không hợp lệ.")
-        ten = f"thong-tin-{cong_truong}.json" if cong_truong else "thong-tin.json"
-        return duong_dan_an_toan(self.phien / "nghiem-thu-coc" / ten)
-
-    def _doc_thong_tin_coc(self, cong_truong):
-        tep = self._tep_thong_tin_coc(cong_truong)
-        try:
-            du_lieu = doc_json(tep.read_bytes())
-        except FileNotFoundError:
-            du_lieu = {}
-        return nghiem_thu_coc.thong_tin_chung(du_lieu)
-
-    def nghiem_thu_coc_thong_tin(self, truy_van):
-        ma = parse_qs(truy_van, keep_blank_values=True).get("cong_truong", [""])[0]
-        return {"thong_tin": self._doc_thong_tin_coc(ma)}
-
-    def nghiem_thu_coc_luu_thong_tin(self, du_lieu):
-        tep = self._tep_thong_tin_coc(du_lieu.get("cong_truong", ""))
-        thong_tin = nghiem_thu_coc.thong_tin_chung(du_lieu.get("thong_tin"))
-        tep.parent.mkdir(parents=True, exist_ok=True)
-        tam = tep.with_name(f"{tep.name}.{secrets.token_hex(8)}.tmp")
-        try:
-            with tam.open("x", encoding="utf-8") as stream:
-                json.dump(thong_tin, stream, ensure_ascii=False)
-            tam.replace(tep)
-        finally:
-            tam.unlink(missing_ok=True)
-        return {"thong_tin": thong_tin}
-
-    def nghiem_thu_coc_xuat(self, du_lieu):
-        thong_tin = self._doc_thong_tin_coc(du_lieu.get("cong_truong", ""))
-        tep, loai, can_xem = nghiem_thu_coc.xuat(self._kho_nghiem_thu_coc(), self.thu_muc_tac_vu, du_lieu, thong_tin)
-        return {"ten_tep": tep.name, "loai_noi_dung": loai, "can_xem": can_xem,
-                "noi_dung_base64": base64.b64encode(tep.read_bytes()).decode("ascii")}
-
     def lam_sach(self, du_lieu):
         che_do = du_lieu.get("che_do", "bao-cao")
         if che_do not in ("bao-cao", "ghi"):
@@ -997,329 +844,6 @@ class UngDung:
                     {k: o[k] for k in ("sheet", "o", "loi", "cong_thuc")} for o in loi],
                 "so_lien_ket_ngoai": len(lien_ket), "lien_ket_ngoai": lien_ket,
                 "so_goi_lien_ket_ngoai": so_goi_ngoai}
-
-    def _thu_muc_du_lieu_nhat_ky(self, tao=False):
-        cau_hinh = self.doc_cau_hinh()
-        goc = None
-        if cau_hinh["du_lieu"]:
-            try:
-                thu_muc_dl = self.duong_dan_du_an(cau_hinh["du_lieu"])
-                if thu_muc_dl.is_dir():
-                    goc = thu_muc_dl
-            except LoiNguoiDung:
-                goc = None
-        if goc is None:
-            goc = self.phien
-        dich = duong_dan_an_toan(goc / "du_lieu_nhat_ky")
-        if tao:
-            dich.mkdir(parents=True, exist_ok=True)
-            dich = duong_dan_an_toan(dich)
-        return dich
-
-    def _nguon_zalo(self, cau_hinh):
-        thu_muc_nguon = []
-        path = cau_hinh["nhat_ky_zalo"]
-        da_cau_hinh = bool(path)
-        ton_tai = False
-        if path:
-            try:
-                goc = self.duong_dan_du_an(path, cho_phep_zalo_tin_cay=True)
-            except LoiNguoiDung:
-                goc = None
-            if goc is not None and goc.is_dir():
-                ton_tai = True
-                thu_muc_nguon.append(goc)
-        thu_muc_tai_len = self._thu_muc_du_lieu_nhat_ky(tao=False) / "zalo"
-        if thu_muc_tai_len.is_dir():
-            an_toan = duong_dan_an_toan(thu_muc_tai_len)
-            if an_toan not in thu_muc_nguon:
-                thu_muc_nguon.append(an_toan)
-        return thu_muc_nguon, da_cau_hinh, ton_tai
-
-    def so_cong_truong(self, truy_van=""):
-        cau_hinh = self.doc_cau_hinh()
-        thu_muc_nguon, da_cau_hinh, ton_tai = self._nguon_zalo(cau_hinh)
-        thu_muc_ghi_tay = self._thu_muc_du_lieu_nhat_ky(tao=False) / "ghi_tay"
-        qs = parse_qs(truy_van, keep_blank_values=False) if truy_van else {}
-        ct_loc = nhat_ky_cong_truong.tach_tham_so_ct(qs.get("ct")) if "ct" in qs else None
-        ngay_loc = qs["ngay"][0].strip() if qs.get("ngay") else None
-        try:
-            return nhat_ky_cong_truong.doc_va_gop_nhat_ky(
-                thu_muc_nguon,
-                thu_muc_ghi_tay=thu_muc_ghi_tay,
-                cong_truong=cau_hinh["cong_truong"],
-                nhom_cong_truong=cau_hinh["nhom_cong_truong"],
-                ct_loc=ct_loc,
-                ngay_loc=ngay_loc,
-                toi_da_byte=TOI_DA_TEP,
-                kiem_duong_dan=duong_dan_an_toan,
-                da_cau_hinh_zalo=da_cau_hinh,
-                thu_muc_zalo_ton_tai=ton_tai,
-            )
-        except nhat_ky_cong_truong.LoiNhatKy as exc:
-            raise LoiNguoiDung(str(exc)) from exc
-
-    def so_cong_truong_kiem_bat_thuong(self, truy_van=""):
-        kq = self.so_cong_truong(truy_van)
-        cau_hinh = self.doc_cau_hinh()
-        du_lieu_dir = None
-        if cau_hinh["du_lieu"]:
-            try:
-                thu_muc_dl = self.duong_dan_du_an(cau_hinh["du_lieu"])
-                if thu_muc_dl.is_dir():
-                    du_lieu_dir = thu_muc_dl
-            except LoiNguoiDung:
-                du_lieu_dir = None
-        if du_lieu_dir is None and self.bo_data is not None and self.bo_data.is_dir():
-            du_lieu_dir = self.bo_data
-        hang_muc_data = None
-        if du_lieu_dir is not None:
-            _, ten_tep = kpi_tong_hop._tim_hang_muc_moi_nhat(du_lieu_dir, duong_dan_an_toan)
-            if ten_tep:
-                for goc in (du_lieu_dir, du_lieu_dir / "hop_dong"):
-                    tep = goc / ten_tep
-                    if tep.is_file():
-                        try:
-                            hang_muc_data = json.loads(duong_dan_an_toan(tep).read_text(encoding="utf-8"))
-                        except (OSError, ValueError, LoiNguoiDung):
-                            hang_muc_data = None
-                        break
-        return kiem_bat_thuong_nhat_ky.kiem_bat_thuong(
-            kq.get("nhat_ky") or [], hang_muc_data=hang_muc_data
-        )
-
-    def so_cong_truong_xuat_excel(self, du_lieu):
-        if not isinstance(du_lieu, dict):
-            raise LoiNguoiDung("Dữ liệu xuất Excel không hợp lệ.")
-
-        ngay_tho = du_lieu.get("ngay")
-        if ngay_tho is None or ngay_tho == "":
-            ngay_loc = None
-        elif isinstance(ngay_tho, str):
-            ngay_loc = ngay_tho.strip() or None
-        else:
-            raise LoiNguoiDung("Ngày lọc không hợp lệ (cần YYYY-MM-DD).")
-
-        try:
-            ngay_loc = nhat_ky_cong_truong.kiem_tra_ngay_loc(ngay_loc)
-            if du_lieu.get("ma_tran") is not None:
-                ma_tran = nhat_ky_cong_truong.chuan_hoa_ma_tran_tong_hop(du_lieu["ma_tran"])
-            elif du_lieu.get("nhat_ky") is not None:
-                nhat_ky_tho = du_lieu["nhat_ky"]
-                if not isinstance(nhat_ky_tho, list) or not all(
-                    isinstance(x, dict) for x in nhat_ky_tho
-                ):
-                    raise LoiNguoiDung("Danh sách nhật ký không hợp lệ.")
-
-                ct_tho = du_lieu.get("ct")
-                if ct_tho is None:
-                    ct_loc = None
-                elif isinstance(ct_tho, list) and all(isinstance(x, str) for x in ct_tho):
-                    ct_loc = [x.strip() for x in ct_tho if x.strip()]
-                else:
-                    raise LoiNguoiDung("Danh sách công trường lọc không hợp lệ.")
-
-                ds_ct_tho = du_lieu.get("cong_truong")
-                if ds_ct_tho is None:
-                    ds_ct = []
-                elif isinstance(ds_ct_tho, list) and all(isinstance(x, dict) for x in ds_ct_tho):
-                    ds_ct = ds_ct_tho
-                else:
-                    raise LoiNguoiDung("Danh sách công trường không hợp lệ.")
-
-                ma_tran = nhat_ky_cong_truong.dung_ma_tran_tong_hop(
-                    nhat_ky_tho, ds_ct, ct_loc=ct_loc, ngay_loc=ngay_loc
-                )
-            else:
-                raise LoiNguoiDung(
-                    "Thiếu dữ liệu bảng tổng hợp (ma_tran hoặc nhat_ky) đang hiển thị để xuất Excel."
-                )
-
-            noi_dung = nhat_ky_cong_truong.xuat_excel_tong_hop(ma_tran, ngay=ngay_loc)
-        except nhat_ky_cong_truong.LoiNhatKy as exc:
-            raise LoiNguoiDung(str(exc)) from exc
-
-        ten_tep = (
-            f"so-cong-truong-tong-hop-{ngay_loc}.xlsx"
-            if ngay_loc
-            else "so-cong-truong-tong-hop.xlsx"
-        )
-        return {
-            "ten_tep": ten_tep,
-            "loai_noi_dung": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "noi_dung_base64": base64.b64encode(noi_dung).decode("ascii"),
-        }
-
-    def so_cong_truong_tai_len(self, du_lieu):
-        if "tai_len" not in du_lieu or not isinstance(du_lieu["tai_len"], dict):
-            raise LoiNguoiDung("Hãy chọn tệp báo cáo DAILY_REPORT_YYYYMMDD.md hoặc .zip để tải lên.")
-        tai_len = du_lieu["tai_len"]
-        ten = tai_len.get("ten")
-        if not isinstance(ten, str) or ten != PureWindowsPath(ten).name:
-            raise LoiNguoiDung("Tên tệp tải lên không hợp lệ.")
-        duong_dan(ten)
-        ma = tai_len.get("base64")
-        if not isinstance(ma, str) or len(ma) > 4 * ((TOI_DA_TEP + 2) // 3):
-            raise LoiNguoiDung("Tệp tải lên vượt quá 30 MB hoặc sai định dạng.")
-        noi_dung = base64.b64decode(ma, validate=True)
-        if len(noi_dung) > TOI_DA_TEP:
-            raise LoiNguoiDung("Tệp tải lên vượt quá 30 MB.")
-
-        cau_hinh = self.doc_cau_hinh()
-        thu_muc_nguon, _, _ = self._nguon_zalo(cau_hinh)
-        goc_dl = self._thu_muc_du_lieu_nhat_ky(tao=True)
-        thu_muc_zalo = duong_dan_an_toan(goc_dl / "zalo")
-        if thu_muc_zalo not in thu_muc_nguon:
-            thu_muc_nguon.append(thu_muc_zalo)
-        with khoa_tep(duong_dan_an_toan(goc_dl / ".zalo_tai_len.lock")):
-            try:
-                return nhat_ky_cong_truong.tai_len_bao_cao(
-                    ten,
-                    noi_dung,
-                    thu_muc_zalo,
-                    thu_muc_hien_co=thu_muc_nguon,
-                    toi_da_byte=TOI_DA_TEP,
-                    kiem_duong_dan=duong_dan_an_toan,
-                )
-            except nhat_ky_cong_truong.LoiNhatKy as exc:
-                raise LoiNguoiDung(str(exc)) from exc
-
-    def ghi_tay_liet_ke(self, truy_van=""):
-        cau_hinh = self.doc_cau_hinh()
-        ct_ids = {c["id"] for c in cau_hinh["cong_truong"] if isinstance(c, dict) and "id" in c}
-        qs = parse_qs(truy_van, keep_blank_values=False) if truy_van else {}
-        ct_loc = nhat_ky_cong_truong.tach_tham_so_ct(qs.get("ct")) if "ct" in qs else None
-        ngay_loc = qs["ngay"][0].strip() if qs.get("ngay") else None
-        thu_muc_ghi_tay = self._thu_muc_du_lieu_nhat_ky(tao=False) / "ghi_tay"
-        try:
-            ds = nhat_ky_cong_truong.liet_ke_ghi_tay(
-                thu_muc_ghi_tay,
-                ngay=ngay_loc,
-                cong_truong_ids=ct_ids,
-                ct_loc=ct_loc,
-                kiem_duong_dan=duong_dan_an_toan,
-            )
-        except nhat_ky_cong_truong.LoiNhatKy as exc:
-            raise LoiNguoiDung(str(exc)) from exc
-        return {"muc": ds}
-
-    def ghi_tay_tao(self, du_lieu):
-        cau_hinh = self.doc_cau_hinh()
-        ct_ids = {c["id"] for c in cau_hinh["cong_truong"] if isinstance(c, dict) and "id" in c}
-        goc_dl = self._thu_muc_du_lieu_nhat_ky(tao=True)
-        thu_muc_ghi_tay = duong_dan_an_toan(goc_dl / "ghi_tay")
-        thu_muc_ghi_tay.mkdir(parents=True, exist_ok=True)
-        with khoa_tep(duong_dan_an_toan(thu_muc_ghi_tay / ".ghi_tay.lock")):
-            try:
-                muc = nhat_ky_cong_truong.tao_ghi_tay(
-                    thu_muc_ghi_tay, du_lieu, ct_ids, kiem_duong_dan=duong_dan_an_toan
-                )
-            except nhat_ky_cong_truong.LoiNhatKy as exc:
-                raise LoiNguoiDung(str(exc)) from exc
-        return {"muc": muc}
-
-    def ghi_tay_sua(self, du_lieu):
-        cau_hinh = self.doc_cau_hinh()
-        ct_ids = {c["id"] for c in cau_hinh["cong_truong"] if isinstance(c, dict) and "id" in c}
-        goc_dl = self._thu_muc_du_lieu_nhat_ky(tao=True)
-        thu_muc_ghi_tay = duong_dan_an_toan(goc_dl / "ghi_tay")
-        thu_muc_ghi_tay.mkdir(parents=True, exist_ok=True)
-        with khoa_tep(duong_dan_an_toan(thu_muc_ghi_tay / ".ghi_tay.lock")):
-            try:
-                muc = nhat_ky_cong_truong.sua_ghi_tay(
-                    thu_muc_ghi_tay, du_lieu, ct_ids, kiem_duong_dan=duong_dan_an_toan
-                )
-            except nhat_ky_cong_truong.LoiNhatKy as exc:
-                raise LoiNguoiDung(str(exc)) from exc
-        return {"muc": muc}
-
-    def ghi_tay_xoa(self, du_lieu):
-        goc_dl = self._thu_muc_du_lieu_nhat_ky(tao=True)
-        thu_muc_ghi_tay = duong_dan_an_toan(goc_dl / "ghi_tay")
-        thu_muc_ghi_tay.mkdir(parents=True, exist_ok=True)
-        with khoa_tep(duong_dan_an_toan(thu_muc_ghi_tay / ".ghi_tay.lock")):
-            try:
-                ket_qua = nhat_ky_cong_truong.xoa_ghi_tay(
-                    thu_muc_ghi_tay, du_lieu.get("id"), kiem_duong_dan=duong_dan_an_toan
-                )
-            except nhat_ky_cong_truong.LoiNhatKy as exc:
-                raise LoiNguoiDung(str(exc)) from exc
-        return ket_qua
-
-    def zalo_sync_trang_thai(self):
-        cau_hinh = self.doc_cau_hinh()
-        path = cau_hinh["nhat_ky_zalo"]
-        thu_muc_nguon = []
-        ton_tai = False
-        if path:
-            try:
-                goc = self.duong_dan_du_an(path, cho_phep_zalo_tin_cay=True)
-                if goc.is_dir():
-                    ton_tai = True
-                    thu_muc_nguon.append(goc)
-            except LoiNguoiDung:
-                ton_tai = False
-        thu_muc_tai_len = self._thu_muc_du_lieu_nhat_ky(tao=False) / "zalo"
-        if thu_muc_tai_len.is_dir():
-            an_toan = duong_dan_an_toan(thu_muc_tai_len)
-            if an_toan not in thu_muc_nguon:
-                thu_muc_nguon.append(an_toan)
-        thu_muc_ghi_tay = self._thu_muc_du_lieu_nhat_ky(tao=False) / "ghi_tay"
-
-        goi_y_thu_muc = ""
-        ung_vien = self._thu_muc_zalo_tin_cay()
-        if ung_vien is not None:
-            try:
-                an_toan = self.duong_dan_du_an(str(ung_vien), cho_phep_zalo_tin_cay=True)
-                if an_toan.is_dir():
-                    goi_y_thu_muc = str(an_toan)
-            except (LoiNguoiDung, OSError):
-                goi_y_thu_muc = ""
-
-        try:
-            return nhat_ky_cong_truong.trang_thai_zalo_sync(
-                thu_muc_nguon,
-                thu_muc_cau_hinh=path,
-                thu_muc_ton_tai=ton_tai,
-                thu_muc_ghi_tay=thu_muc_ghi_tay,
-                goi_y_thu_muc=goi_y_thu_muc,
-                toi_da_byte=TOI_DA_TEP,
-                kiem_duong_dan=duong_dan_an_toan,
-            )
-        except nhat_ky_cong_truong.LoiNhatKy as exc:
-            raise LoiNguoiDung(str(exc)) from exc
-
-    def mo_cong_cu(self, du_lieu):
-        ma = du_lieu.get("module")
-        if ma == "zalo_sync":
-            dich = duong_dan_an_toan(GOC / "ngoai" / "ZaloSync" / "ZaloSync.exe")
-            if not dich.is_file():
-                raise LoiNguoiDung("Chưa có Zalo Sync trong thư mục ngoai.")
-            if not hasattr(os, "startfile"):
-                raise LoiNguoiDung("Mở công cụ từ ứng dụng cần Windows.")
-            os.startfile(str(dich))
-            return {}
-        if ma not in UNG_DUNG:
-            raise LoiNguoiDung("Công cụ ngoài không hợp lệ.")
-        gia_tri = self.doc_cau_hinh()[ma]
-        if not gia_tri:
-            raise LoiNguoiDung("Chưa có đường dẫn công cụ. Hãy vào Cấu hình để chọn.")
-        dich = self.dich_cong_cu(ma, gia_tri)
-        if not (dich.is_dir() or dich.is_file() and dich.suffix.lower() == ".exe"):
-            raise LoiNguoiDung("Không tìm thấy công cụ ở đường dẫn đã cấu hình.")
-        if not hasattr(os, "startfile"):
-            raise LoiNguoiDung("Mở công cụ từ ứng dụng cần Windows.")
-        muc_mo = dich
-        if ma == "dung_de" and dich.is_dir() and self._la_cong_cu_tin_cay(ma, dich):
-            mo_app = dich / "MO_APP.bat"
-            if mo_app.is_file():
-                muc_mo = duong_dan_an_toan(mo_app)
-        elif ma == "tra_cuu" and dich.is_dir() and self._la_cong_cu_tin_cay(ma, dich):
-            mo_app = dich / "CHAY_PHAN_MEM.bat"
-            if mo_app.is_file():
-                muc_mo = duong_dan_an_toan(mo_app)
-        os.startfile(str(muc_mo))
-        return {}
 
     # shortcut: theo thư mục Downloads của Windows, thêm ô chọn khi có máy đổi nơi tải riêng trong Chrome.
     thu_muc_tai_ve = thu_muc_downloads()
@@ -1513,38 +1037,6 @@ class UngDung:
         })
         return ket_qua
 
-    def tong_quan(self):
-        cau_hinh = self.doc_cau_hinh()
-        du_lieu_dir = None
-        if cau_hinh["du_lieu"]:
-            try:
-                thu_muc_dl = self.duong_dan_du_an(cau_hinh["du_lieu"])
-                if thu_muc_dl.is_dir():
-                    du_lieu_dir = thu_muc_dl
-            except LoiNguoiDung:
-                du_lieu_dir = None
-        if du_lieu_dir is None and self.bo_data is not None and self.bo_data.is_dir():
-            du_lieu_dir = self.bo_data
-        try:
-            thu_muc_zalo, da_cau_hinh_zalo, ton_tai = self._nguon_zalo(cau_hinh)
-        except LoiNguoiDung:
-            thu_muc_zalo, da_cau_hinh_zalo, ton_tai = [], bool(cau_hinh["nhat_ky_zalo"]), False
-        thu_muc_ghi_tay = self._thu_muc_du_lieu_nhat_ky(tao=False) / "ghi_tay"
-        try:
-            tep_base = self._tep_base_moi_nhat()
-        except LoiNguoiDung:
-            tep_base = None
-        return kpi_tong_hop.tong_hop_kpi(
-            cau_hinh=cau_hinh,
-            tep_base=tep_base,
-            thu_muc_zalo=thu_muc_zalo,
-            thu_muc_ghi_tay=thu_muc_ghi_tay,
-            du_lieu_dir=du_lieu_dir,
-            da_cau_hinh_zalo=da_cau_hinh_zalo,
-            thu_muc_zalo_ton_tai=ton_tai,
-            kiem_duong_dan=duong_dan_an_toan,
-        )
-
     def base_request_nhap(self, du_lieu):
         cau_hinh = self.doc_cau_hinh()
         if not cau_hinh["base_request_bat"]:
@@ -1730,68 +1222,6 @@ class UngDung:
             "noi_dung_base64": base64.b64encode(dich.read_bytes()).decode("ascii"),
         }
 
-    def _thu_muc_rfi(self, tao=False):
-        dich = duong_dan_an_toan(self._thu_muc_base_request(tao=tao) / "rfi_nhap")
-        if tao:
-            dich.mkdir(parents=True, exist_ok=True)
-            dich = duong_dan_an_toan(dich)
-        return dich
-
-    def rfi_danh_sach(self):
-        return {"danh_sach": rfi_nhap.liet_ke_nhap_rfi(self._thu_muc_rfi(tao=False), kiem_duong_dan=duong_dan_an_toan)}
-
-    def rfi_tao(self, du_lieu):
-        try:
-            nhap = rfi_nhap.tao_nhap_rfi(
-                tieu_de=str(du_lieu.get("tieu_de") or ""),
-                loai=str(du_lieu.get("loai") or "rfi"),
-                noi_dung=str(du_lieu.get("noi_dung") or ""),
-                nguon_trich=du_lieu.get("nguon_trich") if isinstance(du_lieu.get("nguon_trich"), list) else [],
-                bat_thuong=du_lieu.get("bat_thuong") if isinstance(du_lieu.get("bat_thuong"), list) else [],
-                k95_lech=du_lieu.get("k95_lech") if isinstance(du_lieu.get("k95_lech"), list) else [],
-                danh_sach_tep=du_lieu.get("danh_sach_tep") if isinstance(du_lieu.get("danh_sach_tep"), list) else [],
-                cong_truong=str(du_lieu.get("cong_truong") or ""),
-            )
-        except ValueError as exc:
-            raise LoiNguoiDung(str(exc)) from exc
-        thu_muc = self._thu_muc_rfi(tao=True)
-        with khoa_tep(duong_dan_an_toan(thu_muc / ".rfi.lock")):
-            rfi_nhap.luu_nhap_rfi(thu_muc, nhap, kiem_duong_dan=duong_dan_an_toan)
-        return {"nhap": nhap, "markdown": rfi_nhap.xuat_rfi_markdown(nhap)}
-
-    def rfi_xuat(self, du_lieu):
-        ma = str(du_lieu.get("id") or "").strip()
-        dinh_dang = str(du_lieu.get("dinh_dang") or "docx").strip().lower()
-        if dinh_dang not in ("md", "docx"):
-            raise LoiNguoiDung("Chỉ hỗ trợ xuất RFI định dạng md hoặc docx.")
-        ds = rfi_nhap.liet_ke_nhap_rfi(self._thu_muc_rfi(tao=False), kiem_duong_dan=duong_dan_an_toan)
-        nhap = next((x for x in ds if x.get("id") == ma), None)
-        if nhap is None:
-            raise LoiNguoiDung("Không tìm thấy phiếu RFI nháp cần xuất.")
-        if dinh_dang == "md":
-            raw = rfi_nhap.xuat_rfi_markdown(nhap).encode("utf-8")
-            return {
-                "dinh_dang": "md",
-                "ten_tep": f"{ma}.md",
-                "loai_noi_dung": "text/markdown; charset=utf-8",
-                "noi_dung_base64": base64.b64encode(raw).decode("ascii"),
-            }
-        tam_dir = self.thu_muc_moi("rfi-out-")
-        dich = duong_dan_an_toan(tam_dir / f"{ma}.docx")
-        try:
-            rfi_nhap.xuat_rfi_docx(nhap, dich)
-            raw = dich.read_bytes()
-        finally:
-            dich.unlink(missing_ok=True)
-            tam_dir.rmdir()
-        return {
-            "dinh_dang": "docx",
-            "ten_tep": f"{ma}.docx",
-            "loai_noi_dung": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "noi_dung_base64": base64.b64encode(raw).decode("ascii"),
-        }
-
-
 def the_agent(app, data=None):
     cfg = app.doc_cau_hinh()
     if data is None:
@@ -1843,64 +1273,33 @@ def cap_nhat_model_agent(app, data):
 
 DOC = {
     "/api/trang-thai": UngDung.trang_thai,
-    "/api/tong-quan": UngDung.tong_quan,
     "/api/cau-hinh": lambda app: {"cau_hinh": app.doc_cau_hinh()},
     "/api/ai-agent": the_agent,
     "/api/modules": UngDung.the_module,
-    "/api/so-cong-truong": UngDung.so_cong_truong,
-    "/api/so-cong-truong/kiem-bat-thuong": UngDung.so_cong_truong_kiem_bat_thuong,
-    "/api/so-cong-truong/ghi-tay": UngDung.ghi_tay_liet_ke,
-    "/api/zalo-sync/trang-thai": UngDung.zalo_sync_trang_thai,
     "/api/base-request": UngDung.base_request_doc,
-    "/api/rfi/danh-sach": UngDung.rfi_danh_sach,
     "/api/base-request/tu-tim": UngDung.base_request_tu_tim_json,
     "/api/thu-muc/duyet": UngDung.duyet_thu_muc,
-    "/api/nghiem-thu-coc/mau": UngDung.nghiem_thu_coc_mau,
-    "/api/nghiem-thu-coc/thong-tin": UngDung.nghiem_thu_coc_thong_tin,
 }
 DOC_CO_TRUY_VAN = frozenset({
-    "/api/so-cong-truong",
-    "/api/so-cong-truong/kiem-bat-thuong",
-    "/api/so-cong-truong/ghi-tay",
     "/api/thu-muc/duyet",
-    "/api/nghiem-thu-coc/thong-tin",
 })
 GHI = {
     "/api/cau-hinh": UngDung.luu_cau_hinh,
     "/api/cau-hinh/tu-tim": UngDung.cau_hinh_tu_tim,
     "/api/cau-hinh/kiem-o": UngDung.cau_hinh_kiem_o,
-    "/api/them-module/de-xuat": UngDung.them_module_de_xuat,
-    "/api/them-module/them": UngDung.them_module_them,
     "/api/ai-agent": the_agent,
     "/api/ai-agent/cap-nhat-model": cap_nhat_model_agent,
-    "/api/k95/doc": UngDung.k95,
-    "/api/nghiem-thu-coc/mau": UngDung.nghiem_thu_coc_tai_mau,
-    "/api/nghiem-thu-coc/doc": UngDung.nghiem_thu_coc_doc,
-    "/api/nghiem-thu-coc/thong-tin": UngDung.nghiem_thu_coc_luu_thong_tin,
-    "/api/nghiem-thu-coc/xuat": UngDung.nghiem_thu_coc_xuat,
     "/api/kiem-file/lam-sach": UngDung.lam_sach,
     "/api/kiem-file/dau-vet": UngDung.dau_vet,
     "/api/kiem-file/cong-thuc": UngDung.cong_thuc,
-    "/api/mo-cong-cu": UngDung.mo_cong_cu,
-    "/api/so-cong-truong/tai-len": UngDung.so_cong_truong_tai_len,
-    "/api/so-cong-truong/xuat-excel": UngDung.so_cong_truong_xuat_excel,
-    "/api/so-cong-truong/ghi-tay/tao": UngDung.ghi_tay_tao,
-    "/api/so-cong-truong/ghi-tay/sua": UngDung.ghi_tay_sua,
-    "/api/so-cong-truong/ghi-tay/xoa": UngDung.ghi_tay_xoa,
     "/api/base-request/nhap": UngDung.base_request_nhap,
     "/api/base-request/xuat": UngDung.base_request_xuat,
     "/api/base-request/xep-tep": UngDung.base_request_xep_tep,
-    "/api/rfi/tao": UngDung.rfi_tao,
-    "/api/rfi/xuat": UngDung.rfi_xuat,
 }
 TAC_VU_NANG = frozenset({
-    "/api/k95/doc",
-    "/api/nghiem-thu-coc/doc",
-    "/api/nghiem-thu-coc/xuat",
     "/api/kiem-file/lam-sach",
     "/api/kiem-file/dau-vet",
     "/api/kiem-file/cong-thuc",
-    "/api/so-cong-truong",
 })
 
 

@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="bo-token" content="__BO_TOKEN__">
-  <title>AutoIXD</title>
+  <title>AutoIXD - Ban Kế hoạch</title>
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="giao_dien.css">
-  <script defer src="dinh_tuyen_module.js"></script>
   <script defer src="giao_dien.js"></script>
   <script defer src="cau_hinh_ai.js"></script>
 </head>
@@ -38,9 +37,9 @@
   </svg>
 
   <header class="topbar">
-    <a class="brand" href="#bao-cao/tong-quan">
+    <a class="brand" href="#base-request">
       <span class="brand-mark"><img src="logo.png" alt="" width="30" height="30"></span>
-      <span>AutoIXD <small class="brand-subtitle">Công cụ AI cho dân xây dựng</small></span>
+      <span>AutoIXD <small class="brand-subtitle">Ban Kế hoạch</small></span>
     </a>
     <div class="topbar-actions">
       <div class="theme-control" role="group" aria-label="Giao diện">
@@ -55,11 +54,11 @@
     <p class="panel evidence" id="sample-mode" role="status" hidden>Chế độ xem mẫu (chưa chạy máy chủ)</p>
     <div class="page-head">
       <button class="back" id="back" type="button" aria-label="Quay lại mục trước" title="Quay lại mục trước"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
-      <div><h1 id="page-title" tabindex="-1">Tổng quan</h1><p id="page-description">Theo dõi công cụ và công việc của DU-AN-MAU · Dữ liệu minh họa.</p></div>
+      <div><h1 id="page-title" tabindex="-1">Base Request</h1><p id="page-description">Tổng hợp tiến độ duyệt và thời gian xử lý của tất cả đề xuất.</p></div>
     </div>
     <nav class="tabs panel" id="tabs" role="tablist" aria-label="Không gian làm việc"></nav>
     <div id="content"></div>
-    <noscript>Bật JavaScript để xem các tab của bản mẫu.</noscript>
+    <noscript>Bật JavaScript để dùng app.</noscript>
   </main>
   <dialog class="dialog panel" id="dialog" aria-labelledby="dialog-title">
     <form method="dialog">
@@ -67,16 +66,6 @@
     </form>
     <h2 id="dialog-title"></h2>
     <div id="dialog-body"></div>
-  </dialog>
-  <dialog class="dialog panel" id="clean-dialog" aria-labelledby="clean-title">
-    <h2 id="clean-title">Ghi bản sạch</h2>
-    <p>Bản sạch được lưu thành tệp mới trong thư mục làm việc.</p>
-    <div>
-      <form class="actions" method="dialog">
-        <button class="btn ghost" value="huy" autofocus>Hủy</button>
-        <button class="btn primary" value="ghi">Xác nhận ghi</button>
-      </form>
-    </div>
   </dialog>
   <dialog class="dialog panel folder-dialog" id="folder-dialog" aria-labelledby="folder-dialog-title">
     <form method="dialog">
@@ -96,6 +85,5 @@
     </div>
   </dialog>
   <div class="toast" id="toast" role="status"></div>
-  <div class="print-only-table" id="log-print-area" aria-hidden="true"></div>
 </body>
 </html>

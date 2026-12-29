@@ -14,7 +14,6 @@ let daNapBanDau = false;
 let dsMau = [];
 let maMauDangChon = '';
 let dsTepNguon = []; // [{ id, ten, kich_thuoc, noi_dung_b64 }]
-let dsCongTruong = [];
 let cheDo = 'tu_dong';
 let tabDangXem = 'tbl';
 
@@ -486,32 +485,6 @@ async function themTepNguon(fileList) {
   }
 }
 
-async function napNguonZalo() {
-  const sel = byId('lbc-zalo-site');
-  try {
-    const kq = await goiApi('nguon-zalo');
-    dsCongTruong = Array.isArray(kq.cong_truong) ? kq.cong_truong : [];
-  } catch {
-    dsCongTruong = [];
-  }
-
-  sel.textContent = '';
-  const optAll = document.createElement('option');
-  optAll.value = '';
-  optAll.textContent = dsCongTruong.length
-    ? 'Tất cả công trường'
-    : 'Chưa có công trường trong Zalo Sync';
-  sel.appendChild(optAll);
-
-  for (const ct of dsCongTruong) {
-    const opt = document.createElement('option');
-    opt.value = ct.id;
-    const soTin = Number(ct.so_tin || 0);
-    opt.textContent = `${ct.ten} (${soTin} tin)`;
-    sel.appendChild(opt);
-  }
-}
-
 // --- 3. Chế độ tổng hợp ---
 // Làm mới trạng thái agent khi người dùng quay lại từ Cấu hình AI (module nằm trong iframe nên không tự nạp lại).
 let agentDangTai = false;
@@ -865,10 +838,9 @@ function thuThapDauVaoTongHop() {
     return null;
   }
 
-  const kemZalo = byId('lbc-zalo-check').checked;
   const ghiChu = byId('lbc-ghi-chu').value.trim();
-  if (!dsTepNguon.length && !kemZalo && !ghiChu) {
-    datLoi('lbc-synth-err', 'Hãy nạp ít nhất 1 tệp nguồn, bật Sổ tin công trường (Zalo Sync), hoặc nhập ghi chú.');
+  if (!dsTepNguon.length && !ghiChu) {
+    datLoi('lbc-synth-err', 'Hãy nạp ít nhất 1 tệp nguồn hoặc nhập ghi chú.');
     return null;
   }
   const tongNguon = dsTepNguon.reduce((s, x) => s + Number(x.kich_thuoc || 0), 0);
@@ -880,10 +852,6 @@ function thuThapDauVaoTongHop() {
   return {
     ma_mau: maMauDangChon,
     tep_nguon: dsTepNguon.map(t => ({ ten: t.ten, noi_dung_b64: t.noi_dung_b64 })),
-    kem_zalo: kemZalo,
-    ma_cong_truong: kemZalo ? byId('lbc-zalo-site').value : '',
-    tu_ngay: kemZalo ? byId('lbc-tu-ngay').value : '',
-    den_ngay: kemZalo ? byId('lbc-den-ngay').value : '',
     ghi_chu: ghiChu,
   };
 }
@@ -1130,11 +1098,6 @@ srcInput.addEventListener('change', ev => {
   }
 });
 
-byId('lbc-zalo-check').addEventListener('change', ev => {
-  byId('lbc-zalo-box').hidden = !ev.target.checked;
-  baoChieuCaoIframe();
-});
-
 document.querySelectorAll('#lbc-mode-seg .lbc-seg-opt').forEach(btn => {
   btn.addEventListener('click', () => datCheDo(btn.dataset.mode));
 });
@@ -1156,7 +1119,7 @@ byId('lbc-export-xlsx').addEventListener('click', () => xuatBaoCao('xlsx'));
 async function napDuLieuBanDau() {
   if (daNapBanDau) return;
   daNapBanDau = true;
-  await Promise.all([napDanhSachMau(), napNguonZalo(), napTrangThaiAgent()]);
+  await Promise.all([napDanhSachMau(), napTrangThaiAgent()]);
   baoChieuCaoIframe();
 }
 

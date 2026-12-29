@@ -61,7 +61,7 @@ class TestGioiHan(unittest.TestCase):
     def test_upload_hong_duoc_don_sach(self):
         ma = base64.b64encode(b"du lieu hong khong phai zip").decode("ascii")
         with self.assertRaises(BadZipFile):
-            self.ung_dung.k95({"tai_len": {"ten": "hong.xlsx", "base64": ma}})
+            self.ung_dung.cong_thuc({"tai_len": {"ten": "hong.xlsx", "base64": ma}})
         self.assertFalse(list(self.phien.rglob("*.xlsx")))
         self.assertFalse(list(self.phien.glob("tai-len-*")))
 
@@ -236,7 +236,7 @@ class TestGioiHan(unittest.TestCase):
               patch.object(may_chu, "lenh_tac_vu",
                            return_value=[sys.executable, "-I", "-u", "-B", "-c", "import time; time.sleep(5)"])):
             req = Request(
-                f"http://127.0.0.1:{cong}/api/k95/doc",
+                f"http://127.0.0.1:{cong}/api/kiem-file/cong-thuc",
                 data=b'{"duong_dan": "mau.xlsx"}',
                 headers={"Content-Type": "application/json", "X-Bo-Token": token},
             )
@@ -248,8 +248,8 @@ class TestGioiHan(unittest.TestCase):
 
         cho_may_chu_ranh()
         req_so = Request(
-            f"http://127.0.0.1:{cong}/api/mo-cong-cu",
-            data=b'{"module": "cad"}',
+            f"http://127.0.0.1:{cong}/api/kiem-file/cong-thuc",
+            data=b'{"duong_dan": "khong-co.xlsx"}',
             headers={"Content-Type": "application/json", "X-Bo-Token": token},
         )
         with self.assertRaises(HTTPError) as err:

@@ -312,6 +312,17 @@
     oTraLoi.placeholder = "Dán câu trả lời của AI vào đây...";
     oTraLoi.setAttribute("aria-label", "Câu trả lời của AI");
     man3.appendChild(oTraLoi);
+    var oTep = taoPhanTu("input", "");
+    oTep.type = "file";
+    oTep.accept = ".json,.txt";
+    oTep.setAttribute("aria-label", "Hoặc tải tệp câu trả lời (.json, .txt)");
+    oTep.addEventListener("change", function () {
+      if (oTep.files[0]) oTep.files[0].text().then(function (chu) {
+        oTraLoi.value = chu;
+        oTraLoi.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    });
+    man3.appendChild(oTep);
 
     var hangKiem = taoPhanTu("div", "hai-row-actions");
     var nutKiem = taoPhanTu("button", "hai-btn hai-btn-primary", "Kiểm câu trả lời");
