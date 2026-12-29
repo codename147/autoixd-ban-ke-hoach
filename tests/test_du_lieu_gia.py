@@ -109,6 +109,17 @@ class TestDuLieuGia(unittest.TestCase):
         self.assertIn("thêm 0 dòng mới", kq["bao"])
         self.assertEqual(len(list(self.d.glob("gia*.csv"))), 2)
 
+    def test_khoa_trung_bo_qua_sai_so_le(self):
+        a, b = dong("2026-12-01", "A", "B", "16339.999999999998"), dong("2026-12-01", "A", "B", 16340)
+        self.assertEqual(du_lieu._khoa_trung(a), du_lieu._khoa_trung(b))
+
+    def test_gop_ghi_chu_dau_gach_khong_thanh_cong_thuc_va_doc_lai_nguyen(self):
+        them = ghi_csv(self.d / "them.csv", [dong("2026-12-22", "A", "=cmd", 9, **{"Trang/dòng": "- mục 2"})])
+        ra = du_lieu.gop(self.tep, them)[0]
+        self.assertIn("'=cmd", ra.read_text(encoding="utf-8-sig"))
+        moi = du_lieu.doc(ra)[1][-1]
+        self.assertEqual((moi["Mặt hàng"], moi["Trang/dòng"]), ("=cmd", "- mục 2"))
+
     def test_mo_nguon_chi_mo_tai_lieu_tren_may(self):
         pdf, bat = self.d / "bg.pdf", self.d / "x.bat"
         pdf.write_bytes(b"%PDF")

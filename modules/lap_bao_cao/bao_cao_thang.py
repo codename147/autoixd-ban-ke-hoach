@@ -243,7 +243,9 @@ def phan_tich(tep, chon_sheet=None, *, tu=None, den=None, loai="thang"):
             raise LoiBaoCaoNgay("Cần chọn khoảng ngày và một báo cáo năm trước (làm mẫu).")
         cuoi_tam = den or date(dau_tam.year, 12, 31)
         thang_trong_ky = [m for m in thang if dau_tam <= m[3] <= cuoi_tam]
-        ung_vien = [m for m in mau_nam if m[3] < cuoi_tam] or [m for m in thang if m[3] < dau_tam]
+        # chưa có báo cáo năm: khung là báo cáo tháng trước kỳ, không có nữa thì báo cáo tháng mới nhất trong kỳ
+        ung_vien = ([m for m in mau_nam if m[3] < cuoi_tam] or [m for m in thang if m[3] < dau_tam]
+                    or [m for m in thang if m[3] < cuoi_tam])
         if not ung_vien:
             raise LoiBaoCaoNgay("Cần một báo cáo năm trước (tệp .xlsx có sheet “Bao cao san luong nam”, "
                                 "lần đầu dùng báo cáo tháng cuối năm trước) để làm mẫu.")
@@ -300,6 +302,9 @@ def phan_tich(tep, chon_sheet=None, *, tu=None, den=None, loai="thang"):
     o_mau, chi_muc = _doc_mau(raw_mau, sheet)
     # Mỗi ngày: khung khớp mẫu (cùng tên ở cùng số dòng) thì theo số dòng; khung khác thì khớp theo tên + mục cha.
     theo_dong, khong_khop, canh_bao = {}, {}, []
+    if nam and not _la_mau_nam(sheet):
+        canh_bao.append("Chưa có báo cáo năm trước: dùng báo cáo tháng làm khung, cột năm trước để trống. "
+                        "Kiểm lại số năm nếu thiếu báo cáo đầu năm.")
     if not noi_tiep and tu is not None:
         canh_bao.append(f"Ngày bắt đầu {dau:%d/%m/%Y} không liền sau lũy kế của mẫu ({cuoi_truoc:%d/%m/%Y}): "
                         "đầu kỳ lấy lũy kế trước báo cáo đầu tiên trong kỳ.")
@@ -527,12 +532,19 @@ def xuat(raw_mau, dl):
         path = path_cua[dl["sheet"]]
         dom = _xml(goi.read(path))
         ws = _Sheet(dom)
+        khung_thang = nam and not _la_mau_nam(dl["sheet"])
+        if khung_thang:  # cột J của mẫu là số một tháng, không phải số năm trước
+            for r in [r for r in ws.ds if r >= 8]:
+                c = ws.o.get(f"I{r}")
+                if c is not None and not _co_f(c) and _so_o(c) is not None:
+                    _dat_o(c, None)
         for x in dl["dong"]:
             r = x["dong"]
             if r is None:
                 continue
             j = ws.o.get(f"J{r}")
-            _chep_j_sang_i(j, ws.cell("I", r))
+            if not khung_thang:
+                _chep_j_sang_i(j, ws.cell("I", r))
             _ghi(ws.cell("J", r), round(x["thang"], 9) if abs(x["thang"]) > 1e-9 else None)
             k = ws.o.get(f"K{r}")
             if _co_f(k):
@@ -554,6 +566,8 @@ def xuat(raw_mau, dl):
         if nam:
             _dat_o(ws.cell("I", 6), f"Năm {ket.year - 1}")
             _dat_o(ws.cell("J", 6), f"Năm {ket.year}")
+        if khung_thang:
+            _dat_o(ws.cell("M", 6), f"Lũy kế đến 31/12/{ket.year + 1}")
         thay[path] = dom.toxml(encoding="utf-8")
 
         cu_ten = dl["sheet"]

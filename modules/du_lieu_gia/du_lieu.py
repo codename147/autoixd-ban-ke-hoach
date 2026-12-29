@@ -66,7 +66,9 @@ def doc(tep: Path) -> tuple[list[str], list[dict]]:
     try:
         if tep.suffix.lower() == ".csv":
             with tep.open(encoding="utf-8-sig", newline="") as f:
-                bang = list(csv.reader(f, delimiter=";"))
+                # bỏ dấu nháy do _an_toan_csv thêm khi gộp
+                bang = [[v[1:] if v[:1] == "'" and v[1:2] in ("=", "@", "+", "-") else v for v in h]
+                        for h in csv.reader(f, delimiter=";")]
         else:
             import openpyxl
 
@@ -90,7 +92,8 @@ def doc(tep: Path) -> tuple[list[str], list[dict]]:
 
 
 def _khoa_trung(r: dict) -> tuple:
-    gia = lambda c: so(r.get(c)) if so(r.get(c)) is not None else khoa(r.get(c))
+    # làm tròn: CSV ghi 16339.999999999998, Excel đọc ra 16340
+    gia = lambda c: round(so(r.get(c)), 4) if so(r.get(c)) is not None else khoa(r.get(c))
     return (ngay_iso(r.get("Ngày")) or r.get("Ngày", ""), *(khoa(r.get(c)) for c in ("Nhà cung cấp", "Mặt hàng", "Quy cách", "ĐVT")),
             gia("Số lượng"), gia("Đơn giá"), khoa(r.get("Loại giá")))
 

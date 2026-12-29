@@ -11,7 +11,7 @@ function taoTrangKy(loai) {
   const ddmmyyyy = d => d.split('-').reverse().join('/');
   const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const api = (route, data) => goiApi(route.startsWith('bao-cao-thang') ? route : 'bao-cao-ngay/' + route, data);
-  let ma = null, dl = null, dangBan = false, tepDaChon = [];
+  let ma = null, dl = null, dangBan = false, tepDaChon = [], cho = 0;
 
   // Ghép chuỗi trực tiếp: toISOString lùi một ngày ở giờ Việt Nam.
   const iso = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
@@ -126,7 +126,9 @@ function taoTrangKy(loai) {
     dl = null;
     el('xuat').disabled = true;
     el('ket-qua').hidden = true;
-    if (kyHopLe()) nap(tepDaChon);
+    // Gõ ngày bằng bàn phím bắn "change" sau từng phím: chờ gõ xong mới nạp.
+    clearTimeout(cho);
+    if (kyHopLe()) cho = setTimeout(() => nap(tepDaChon), 800);
   }
   [el('tu').value, el('den').value] = kyMacDinh();
   kyHopLe();
@@ -158,7 +160,7 @@ function taoTrangKy(loai) {
   sec.querySelector('h1').textContent = 'Lập báo cáo năm';
   el('tep').previousSibling.textContent = 'Chọn báo cáo năm trước (làm mẫu) cùng các báo cáo trong kỳ';
   el('tinh-trang').textContent = 'Chọn báo cáo năm trước (làm mẫu) cùng các báo cáo trong kỳ (báo cáo ngày hoặc báo cáo tháng, XLSX hoặc ZIP). ' +
-    'Lần đầu chưa có báo cáo năm thì chọn báo cáo tháng cuối năm trước làm mẫu.';
+    'Chưa có báo cáo năm thì chọn thêm báo cáo tháng làm mẫu. Mỗi lần nạp tối đa 100 tệp: nhiều báo cáo ngày quá thì dùng báo cáo tháng.';
   el('xuat').textContent = 'Xuất báo cáo năm';
   taoTrangKy('thang');
   taoTrangKy('nam');

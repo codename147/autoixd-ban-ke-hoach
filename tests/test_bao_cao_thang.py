@@ -133,6 +133,30 @@ class TestKyTuChonVaNam(unittest.TestCase):
         self.assertEqual((ws["L5"].value, ws["M6"].value), ("kế hoạch năm 2027", "Lũy kế đến 31/12/2027"))
         self.assertEqual([c.value for c in wb["Theo doi tung ngay"][2]][3:5], ["01/2026", "02/2026"])
 
+    def test_bao_cao_nam_khi_chi_co_bao_cao_thang_lam_khung(self):
+        def thang(k6, k11, j11):
+            wb = openpyxl.load_workbook(io.BytesIO(tao_mau_thang(k6)))
+            ws = wb.active
+            ws["F11"], ws["I11"], ws["J11"], ws["K11"] = "m³", 3, j11, k11
+            ws["A1"] = f"BÁO CÁO SẢN LƯỢNG THỰC HIỆN THÁNG {k6[-7:]}"
+            out = io.BytesIO()
+            wb.save(out)
+            return out.getvalue()
+
+        for ten_ca, mau, k_dau in (("tháng cuối năm trước", thang("Lũy kế đến 25/12/2025", 6, 4), 14),
+                                   ("chỉ có tháng trong năm", thang("Lũy kế đến 25/11/2026", 14, 7), 7)):
+            with self.subTest(ten_ca):
+                tep = [("BC thang.xlsx", mau), (_ten(8), tao_xlsx(8, i=14, j=5))]
+                dl, raw_mau = bct.phan_tich(tep, tu=date(2026, 1, 1), den=date(2026, 12, 31), loai="nam")
+                x = next(m for m in dl["dong"] if m["dong"] == 11)
+                self.assertEqual(x["k_cuoi"], 19)
+                self.assertTrue(any("Chưa có báo cáo năm" in c for c in dl["canh_bao"]))
+                ws = openpyxl.load_workbook(io.BytesIO(bct.xuat(raw_mau, dl)[1]))["Bao cao san luong nam 2026"]
+                self.assertIsNone(ws["I11"].value)  # không lấy số một tháng làm số năm trước
+                self.assertEqual((ws["J11"].value, ws["K11"].value, ws["M6"].value, ws["A1"].value),
+                                 (19 - x["i_dau"], 19, "Lũy kế đến 31/12/2027",
+                                  "BÁO CÁO SẢN LƯỢNG THỰC HIỆN NĂM 2026"))
+
 
 class TestBaoCaoThangSua(unittest.TestCase):
     def test_dau_ky_lay_k_mau_va_canh_bao_lech_tung_dong(self):
