@@ -10,8 +10,8 @@ from .chung import bo_dau, nfc
 
 _DIEU = re.compile(r"^\s*(?:điều|đIều|ĐIỀU)\s+(\d{1,2})\b\s*[.:\-–]?\s*(.*)$", re.I)
 _KHOAN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s*[.):\-–]?\s+(\D.*)$")
-_SO_DV = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:\([^)\d]{0,30}\))?\s*(%|ngày\s+làm\s+việc|ngày|tháng|giờ|năm(?!\s*\d))", re.I)
-_CHU_SO = re.compile(r"\b(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|trăm)\s+(?:ngày|tháng|năm|giờ|phần trăm)\b", re.I)
+_SO_DV = re.compile(r"(\d+(?:[.,]\d+)?)\)?\s*(?:\([^)\d]{0,30}\))?\s*(%|ngày\s+làm\s+việc|ngày|tháng|giờ|năm(?!\s*\d))", re.I)
+_CHU_SO = re.compile(r"\b(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|trăm|lăm|nhăm|mốt|tư|rưỡi)\s+(?:ngày|tháng|năm|giờ|phần trăm)\b", re.I)
 _THOI_GIAN = {"ngày", "ngày làm việc", "tháng", "giờ"}
 _GAN = {"ngày": "ngày làm việc", "ngày làm việc": "ngày"}  # cùng số nhưng khác nghĩa
 # "ngày 05 tháng 03 năm 2026" là mốc ngày, không phải thời hạn

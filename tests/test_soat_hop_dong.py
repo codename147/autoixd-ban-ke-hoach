@@ -401,6 +401,47 @@ class TestLoiSoat(unittest.TestCase):
         self.assertEqual(str(doc_ngay("05/03/2026")), "2026-03-05")
         self.assertIsNone(doc_ngay("khoản 1.2.10"))
 
+    def test_02b_vat_o_tieu_de_bang(self):
+        for tieu_de in ("Đơn giá Thành tiền (đã gồm VAT 10%)", "Tổng giá trị đã bao gồm VAT 10%"):
+            self.assertFalse(self.van(tieu_de)["vat_gom"], tieu_de)
+        for d in ("Đơn giá (chưa VAT)", "Đơn giá chưa có VAT"):
+            self.assertFalse(self.van(d, "Đơn giá đã gồm VAT 10%")["vat_gom"], d)
+        self.assertTrue(self.van("Đơn giá (đã gồm VAT 10%) Thành tiền")["vat_gom"])
+        hd = nguon("hd.xlsx", [], [hang("A", 100000)], ngay_hieu_luc="2026-03-01")
+        wb = openpyxl.Workbook()
+        wb.active.append(["Mã", "Tên hàng", "ĐVT", "Đơn giá", "Thành tiền (đã gồm VAT 10%)"])
+        wb.active.append(["A", "Hàng A", "kg", 110000, 1210000])
+        ra = io.BytesIO()
+        wb.save(ra)
+        tep = doc_tep.doc_tep("don.xlsx", ra.getvalue())
+        ct = {"tep": tep, "meta": don_gia.thong_tin(tep) | {"ngay_hieu_luc": "2026-07-01"}}
+        self.assertEqual(self.soat([hd], [ct])["dong"][0]["co"], ["Lệch giá"])
+
+    def test_06b_tieu_de_ben_mua(self):
+        dn = doc_tep.doc_tep("dn.docx", docx(["Đề nghị thanh toán", "Số tài khoản: 999888777"]))
+        ban = "BÊN BÁN HÀNG (BÊN B): Công ty Mẫu B. Số tài khoản: 111222333"
+        for mua in ("BÊN MUA HÀNG (BÊN A): Công ty Mẫu A", "I. BÊN A: Công ty Mẫu A", "A. BÊN MUA HÀNG"):
+            hd = [doc_tep.doc_tep("hd.docx", docx([mua, "Số tài khoản: 999888777", ban]))]
+            self.assertEqual([x["muc"] for x in don_gia.kiem_tai_khoan(hd, [dn])], ["Nặng"], mua)
+        hd = [doc_tep.doc_tep("hd.docx", docx([
+            "BÊN A: Công ty Mẫu A", "BÊN B: Công ty Mẫu B", "Điều 4. Thanh toán",
+            "Bên A thanh toán vào tài khoản sau:", "Số tài khoản: 111222333"]))]
+        self.assertEqual([x["muc"] for x in don_gia.kiem_tai_khoan(hd, [dn])], ["Nặng"])
+        hd = [doc_tep.doc_tep("hd.docx", docx(["Công ty Mẫu A. Số tài khoản: 999888777",
+                                               "Công ty Mẫu B. Số tài khoản: 111222333"]))]
+        self.assertIn("chưa tách được", don_gia.kiem_tai_khoan(hd, [dn])[0]["noi_dung"])
+
+    def test_09b_so_bang_chu(self):
+        qt = {"dieu_khoan": [r for r in QT["dieu_khoan"] if r["ma"] == "TT01"]}
+        for so, mong in (("bốn mươi lăm ngày", "Kiểm tay"), ("chín mươi (90) ngày", "90 ngày thành 30 ngày")):
+            tep = doc_tep.doc_tep("hd.docx", docx(["Điều 4. Thanh toán", f"Thanh toán trong {so} kể từ ngày nhận đủ hồ sơ."]))
+            self.assertIn(mong, " ".join(r["de_xuat"] for r in dieu_khoan.soat([tep], qt)), so)
+
+    def test_11b_gia_hang_tram(self):
+        hd = nguon("hd.xlsx", [], [hang("A", 909)], ngay_hieu_luc="2026-03-01")
+        ct = self.ct([hang("A", 1000)], ["Đơn giá đã bao gồm VAT 10%"])
+        self.assertEqual(self.soat([hd], [ct])["dong"][0]["co"], ["Khớp"])
+
 
 class TestApiAnToan(TestApiVaXuat):
     test_luong_api = test_hoi_ai_thu_cong = test_xuat_khong_thanh_cong_thuc = None

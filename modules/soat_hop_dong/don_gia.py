@@ -149,13 +149,14 @@ def thong_tin(tep: dict) -> dict:
     if ngay and ngay == het:  # ngày duy nhất là ngày hết hạn: để người dùng nhập ngày hiệu lực
         ngay = None
     thue = r"(?:thuế\s+)?(?:vat|gtgt|giá trị gia tăng)"
-    chua = re.search(r"(?:chưa|không)\s+(?:được\s+)?(?:bao\s+)?gồm\s+(?:cả\s+)?" + thue, thap)
+    chua = re.search(r"(?:chưa|không)\s+(?:được\s+)?(?:(?:bao\s+)?gồm\s+|có\s+)?(?:cả\s+)?" + thue, thap)
     da = [thap[:x.start()].rsplit("\n", 1)[-1]  # phần dòng đứng trước ý "đã gồm"
           for x in re.finditer(r"(?:đã\s+)?(?:bao\s+)gồm\s+(?:cả\s+)?(?:thuế\s+)?(?:vat|gtgt|giá trị gia tăng)|"
                                    r"đã\s+gồm\s+(?:thuế\s+)?(?:vat|gtgt|giá trị gia tăng)", thap)
           if not re.search(r"(?:chưa|không)\s+(?:được\s+)?$", thap[:x.start()])]
-    # "đã gồm" chỉ ở dòng tổng thì không nói gì về đơn giá
-    cua_don_gia = any("đơn giá" in d or not re.search(r"\b(?:tổng|cộng)\b", d) for d in da)
+    # nhãn gần "đã gồm" nhất quyết định: dòng tổng, cột thành tiền không nói gì về đơn giá
+    nhan = [re.findall(r"đơn giá|thành tiền|\btổng\b|\bcộng\b|giá trị", d) for d in da]
+    cua_don_gia = any(not n or n[-1] == "đơn giá" for n in nhan)
     gom = cua_don_gia and not chua
     mo_ho = bool(da) and not gom
     m = re.search(r"(?:vat|gtgt|giá trị gia tăng)[^\n%\d]{0,20}(\d{1,2})\s*%", thap)
@@ -173,13 +174,15 @@ def thong_tin(tep: dict) -> dict:
 
 def _truoc_vat(gia: Decimal, meta: dict) -> Decimal:
     suat = doc_so(meta.get("vat_suat"))
+    goc = gia
     if meta.get("vat_gom") and str(meta.get("vat_suat") or "").strip():
         if suat is None or not 0 <= suat < 100:
             raise ValueError("Thuế suất VAT phải từ 0 đến dưới 100%.")
         if not meta.get("vat_cong_them"):
             gia = gia / (1 + suat / 100)
-    # giá nhỏ (bảng ghi nghìn, triệu đồng) giữ 2 chữ số lẻ
-    return gia.quantize(Decimal(1) if gia >= 1000 else Decimal("0.01"), ROUND_HALF_UP)
+    # làm tròn đồng; giá ghi theo nghìn, triệu đồng (nhỏ hoặc có số lẻ) giữ 2 chữ số lẻ
+    tron = gia >= 1000 or goc == goc.to_integral_value() and gia >= 100
+    return gia.quantize(Decimal(1) if tron else Decimal("0.01"), ROUND_HALF_UP)
 
 
 def _ra_so(v: Decimal):
@@ -209,30 +212,36 @@ def _tk(chuoi: str) -> set[str]:
     return ra
 
 
-def _bo_khoi_ben_mua(van: str) -> str:
-    """Bỏ khối thông tin bên mua: từ dòng "BÊN A/BÊN MUA:" đến đầu khối bên bán hoặc "Điều"."""
-    ra, mua = [], False
+def _bo_khoi_ben_mua(van: str) -> tuple[str, bool]:
+    # bỏ khối thông tin bên mua (trước Điều đầu tiên); trả thêm cờ đã nhận ra tiêu đề bên mua
+    ra, mua, thay, trong_dieu = [], False, False, False
     for d in van.splitlines():
         thap = d.lower()
-        m = re.match(r"\W*(?:\d+\W+)?(?:đại diện\s+)?bên\s+(a|b|mua|bán)\b\s*(\([^)]*\))?\s*(?:[:\-–]|$)", thap)
+        if re.match(r"\s*điều\s+\d", thap):
+            mua, trong_dieu = False, True
+        m = None if trong_dieu else re.match(
+            r"\W*(?:(?:[ivx]+|[a-z]|\d+)\s*[.)]\s*)?(?:đại diện\s+)?bên\s+(a|b|mua|bán)\b"
+            r"(?:([^:]{0,40}?):|((?:\s+hàng)?\s*(?:\([^)]*\))?(?:\s*[-–]\s*bên\s+(?:mua|bán))?)\s*$)", thap)
         if m:
-            vai = m.group(2) or ""
+            vai = m.group(2) or m.group(3) or ""
             mua = "bán" not in vai and ("mua" in vai or m.group(1) in ("a", "mua"))
-        elif re.match(r"\s*điều\s+\d", thap):
-            mua = False
+            thay |= mua
         if not mua:
             ra.append(d)
-    return "\n".join(ra)
+    return "\n".join(ra), thay
 
 
 def kiem_tai_khoan(hop_dong: list[dict], chung_tu: list[dict]) -> list[dict]:
-    hd = set()
+    hd, ra = set(), []
     for t in hop_dong:
-        hd |= _tk(_bo_khoi_ben_mua(toan_van(t)))
+        con_lai, thay = _bo_khoi_ben_mua(toan_van(t))
+        hd |= _tk(con_lai)
+        if not thay and len(_tk(con_lai)) >= 2:
+            ra.append({"muc": "Vừa", "tep": t["ten"],
+                       "noi_dung": "Hợp đồng có nhiều tài khoản nhưng chưa tách được tài khoản bên mua: kiểm tay."})
     if not hd:
         ly_do = "không đọc được số tài khoản trong hợp đồng" if hop_dong else "chưa nạp hợp đồng ở tab Soát điều khoản"
         return [{"muc": "Vừa", "tep": "", "noi_dung": f"Chưa kiểm tài khoản thụ hưởng: {ly_do}."}]
-    ra = []
     for t in chung_tu:
         van = toan_van(t)
         if "đề nghị" not in van.lower() and "thụ hưởng" not in van.lower():
