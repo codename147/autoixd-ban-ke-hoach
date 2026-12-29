@@ -1,0 +1,41 @@
+# bí mật
+.env
+*.env
+tg_config*.json
+.credentials.json
+session.json
+settings.local.json
+cloudflare_config.local.json
+*.day_cloudflare_hash*
+day_cloudflare.log
+.wrangler/
+.dev.vars
+.dev.vars.*
+# nhị phân/phần mềm bên thứ ba: chỉ tham chiếu, không phát hành lại
+*.dll
+*.xla
+*.vlx
+*.msi
+*.exe
+# dữ liệu dự án và kết quả chạy: để ngoài repo (biến BO_DATA)
+BO_DATA/
+out/
+ngoai/bo-cong-cu-dung-de/
+*.pdf
+*.dwg
+# rác
+__pycache__/
+*.pyc
+_rac/
+
+# module người dùng thêm trên máy (đường dẫn máy)
+modules_nguoi_dung/
+
+# tài liệu và cấu hình người dùng (chỉ cho phép tệp mẫu test)
+*.xlsx
+*.xlsm
+*.xls
+*.docx
+*.doc
+!tests/du_lieu_mau/**
+cau_hinh.json

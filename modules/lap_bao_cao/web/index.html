@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lập báo cáo · AutoIXD</title>
+  <link rel="stylesheet" href="/giao_dien.css">
+  <link rel="stylesheet" href="/ai_tay/hoi_ai_web.css">
+  <link rel="stylesheet" href="lap_bao_cao.css">
+  <script defer src="/ai_tay/hoi_ai_web.js"></script>
+  <script defer src="lap_bao_cao.js"></script>
+  <link rel="stylesheet" href="bao_cao_ngay.css">
+  <script defer src="bao_cao_ngay.js"></script>
+  <script defer src="bao_cao_thang.js"></script>
+</head>
+<body>
+  <main class="lbc-page">
+    <div class="m-tab" role="tablist" aria-label="Kiểu báo cáo">
+      <button type="button" role="tab" id="bcn-tab-mau" aria-controls="bcn-trang-mau" aria-selected="true" class="btn compact primary">Theo mẫu có sẵn</button>
+      <button type="button" role="tab" id="bcn-tab-ngay" aria-controls="bcn-trang-ngay" aria-selected="false" tabindex="-1" class="btn compact ghost">Báo cáo ngày</button>
+      <button type="button" role="tab" id="bcn-tab-thang" aria-controls="bcn-trang-thang" aria-selected="false" tabindex="-1" class="btn compact ghost">Báo cáo tháng</button>
+    </div>
+    <div id="bcn-trang-mau" role="tabpanel" aria-labelledby="bcn-tab-mau">
+    <header class="lbc-head">
+      <div>
+        <h1>Lập báo cáo theo mẫu</h1>
+        <p class="lbc-sub">Tải mẫu Word/Excel, nạp nguồn dữ liệu và tổng hợp tự động hoặc bằng AI — giữ nguyên form và công thức gốc.</p>
+      </div>
+      <p class="lbc-status" id="lbc-global-status" role="status"></p>
+    </header>
+
+    <div class="lbc-grid">
+      <!-- CỘT TRÁI (42%): ĐẦU VÀO -->
+      <div class="lbc-col">
+        <!-- 1. Mẫu báo cáo -->
+        <section class="panel lbc-card" aria-labelledby="lbc-tpl-title">
+          <div class="lbc-card-head">
+            <h2 id="lbc-tpl-title">1. Mẫu báo cáo</h2>
+            <input type="file" id="lbc-tpl-input" accept=".docx,.docm,.dotx,.dotm,.doc,.rtf,.odt,.xlsx,.xlsm,.xls,.xlsb,.xltx,.xltm" hidden>
+            <button type="button" class="btn ghost compact" id="lbc-tpl-upload-btn">+ Tải mẫu mới (Word / Excel)</button>
+          </div>
+
+          <p class="lbc-msg" id="lbc-tpl-msg" role="status"></p>
+          <p class="lbc-err" id="lbc-tpl-err" role="alert" hidden></p>
+          <p class="lbc-warn-box" id="lbc-tpl-warn" role="alert" hidden></p>
+
+          <div class="lbc-tpl-list" id="lbc-tpl-list" role="listbox" aria-label="Danh sách mẫu báo cáo đã lưu">
+            <div class="lbc-empty">Đang tải danh sách mẫu…</div>
+          </div>
+        </section>
+
+        <!-- 2. Nguồn dữ liệu -->
+        <section class="panel lbc-card" aria-labelledby="lbc-src-title">
+          <div class="lbc-card-head">
+            <h2 id="lbc-src-title">2. Nguồn dữ liệu</h2>
+            <span class="lbc-muted">Kết hợp nhiều nguồn</span>
+          </div>
+
+          <div class="lbc-dropzone" id="lbc-dropzone" tabindex="0" role="button" aria-label="Kéo thả hoặc chọn nhiều file nguồn dữ liệu">
+            <span>Kéo-thả file nguồn vào đây (<strong>Excel, Word, .csv, .md, .txt</strong>) hoặc</span>
+            <input type="file" id="lbc-src-input" accept=".docx,.docm,.dotx,.dotm,.doc,.rtf,.odt,.xlsx,.xlsm,.xls,.xlsb,.xltx,.xltm,.csv,.md,.txt" multiple hidden>
+            <button type="button" class="btn ghost compact" id="lbc-src-pick-btn">Chọn tệp…</button>
+          </div>
+
+          <div class="lbc-file-chips" id="lbc-file-chips" aria-label="Các tệp nguồn đã chọn"></div>
+          <p class="lbc-err" id="lbc-src-err" role="alert" hidden></p>
+
+          <div class="lbc-divider-block">
+            <label class="lbc-check-row">
+              <input type="checkbox" id="lbc-zalo-check">
+              <span>Kèm dữ liệu <strong>Sổ tin công trường (Zalo Sync)</strong></span>
+            </label>
+
+            <div class="lbc-zalo-box" id="lbc-zalo-box" hidden>
+              <div class="lbc-row">
+                <select class="input lbc-zalo-select" id="lbc-zalo-site" aria-label="Chọn công trường">
+                  <option value="">Đang tải danh sách công trường…</option>
+                </select>
+              </div>
+              <div class="lbc-date-row">
+                <label class="lbc-date-field">
+                  <span>Từ ngày</span>
+                  <input type="date" class="input mono" id="lbc-tu-ngay">
+                </label>
+                <span class="lbc-muted lbc-arrow" aria-hidden="true">→</span>
+                <label class="lbc-date-field">
+                  <span>Đến ngày</span>
+                  <input type="date" class="input mono" id="lbc-den-ngay">
+                </label>
+              </div>
+            </div>
+
+            <label class="lbc-field-label">
+              <span>Ghi chú trọng tâm kỳ báo cáo</span>
+              <textarea class="input lbc-textarea" id="lbc-ghi-chu" rows="3" placeholder="Nhập yêu cầu hoặc điểm cần nhấn mạnh trong kỳ báo cáo (không bắt buộc)…"></textarea>
+            </label>
+          </div>
+        </section>
+
+        <!-- 3. Chế độ tổng hợp -->
+        <section class="panel lbc-card" aria-labelledby="lbc-mode-title">
+          <h2 id="lbc-mode-title">3. Chế độ tổng hợp</h2>
+
+          <div class="lbc-seg" id="lbc-mode-seg" role="radiogroup" aria-label="Chế độ tổng hợp báo cáo">
+            <button type="button" class="lbc-seg-opt active" data-mode="tu_dong" role="radio" aria-checked="true">
+              <b>Tự tổng hợp (không AI)</b>
+              <span>Điền đúng ô/thẻ từ file nguồn, nhanh &amp; không tốn hạn mức.</span>
+            </button>
+            <button type="button" class="lbc-seg-opt" data-mode="ai" role="radio" aria-checked="false">
+              <b>Tổng hợp bằng AI</b>
+              <span>Dùng AI agent ánh xạ số liệu &amp; viết lời nhận xét tiến độ.</span>
+            </button>
+          </div>
+
+          <div class="lbc-agent-row" id="lbc-agent-row" hidden>
+            <label class="lbc-field-label">
+              <span>AI Agent</span>
+              <select class="input" id="lbc-agent-select">
+                <option value="">Tự động chọn agent mặc định</option>
+                <option value="claude">Claude Code</option>
+                <option value="codex">Codex</option>
+                <option value="agy">Antigravity (AGY)</option>
+              </select>
+            </label>
+            <p class="lbc-muted" id="lbc-agent-status" role="status"></p>
+          </div>
+
+          <p class="lbc-err" id="lbc-synth-err" role="alert" hidden></p>
+
+          <div class="lbc-synth-actions">
+            <button type="button" class="btn primary lbc-btn-full" id="lbc-synth-btn">Tổng hợp xem trước</button>
+            <button type="button" class="btn lbc-btn-web-ai" id="lbc-web-ai-btn">Hỏi AI qua web</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- CỘT PHẢI (58%): XEM TRƯỚC & XUẤT -->
+      <div class="lbc-col">
+        <section class="panel lbc-card lbc-preview-card" aria-labelledby="lbc-preview-title">
+          <div class="lbc-card-head lbc-preview-head">
+            <div>
+              <h2 id="lbc-preview-title">Xem trước &amp; Đối chiếu trước khi xuất</h2>
+              <div class="lbc-muted" id="lbc-preview-meta">Chưa có dữ liệu xem trước. Chọn mẫu, nạp nguồn và bấm Tổng hợp xem trước.</div>
+            </div>
+            <span class="lbc-pill" id="lbc-missing-badge" hidden></span>
+          </div>
+
+          <div class="lbc-warn-box" id="lbc-warn-box" role="alert" hidden></div>
+
+          <div class="lbc-subtabs" role="tablist" aria-label="Chế độ xem trước">
+            <button type="button" class="btn compact primary" id="lbc-tab-tbl" role="tab" aria-selected="true" aria-controls="lbc-pane-tbl">Bảng đối chiếu mục điền</button>
+            <button type="button" class="btn compact ghost" id="lbc-tab-doc" role="tab" aria-selected="false" aria-controls="lbc-pane-doc">Xem tóm tắt văn bản</button>
+          </div>
+
+          <div id="lbc-pane-tbl" role="tabpanel" aria-labelledby="lbc-tab-tbl">
+            <div class="lbc-table-wrap">
+              <table class="lbc-table" aria-label="Bảng đối chiếu các mục điền vào mẫu">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-field">Mục trong mẫu</th>
+                    <th scope="col" class="col-val">Giá trị dự kiến (sửa trực tiếp)</th>
+                    <th scope="col" class="col-src">Nguồn trích</th>
+                  </tr>
+                </thead>
+                <tbody id="lbc-preview-rows">
+                  <tr>
+                    <td colspan="3" class="lbc-empty">Chưa có mục đối chiếu. Hãy chọn mẫu báo cáo bên trái và bấm <strong>Tổng hợp xem trước</strong>.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="lbc-pane-doc" class="lbc-preview-doc" role="tabpanel" aria-labelledby="lbc-tab-doc" hidden>
+            <div class="lbc-empty">Chưa có nội dung tóm tắt văn bản.</div>
+          </div>
+
+          <p class="lbc-msg" id="lbc-export-msg" role="status"></p>
+          <p class="lbc-err" id="lbc-export-err" role="alert" hidden></p>
+
+          <div class="lbc-footer-bar">
+            <span class="lbc-muted">File xuất tự động xóa dấu vết AI &amp; giữ nguyên công thức mẫu gốc.</span>
+            <div class="lbc-row">
+              <button type="button" class="btn" id="lbc-export-docx" disabled>Xuất Word (.docx)</button>
+              <button type="button" class="btn primary" id="lbc-export-xlsx" disabled>Xuất Excel (.xlsx)</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    </div>
+    <section id="bcn-trang-ngay" role="tabpanel" aria-labelledby="bcn-tab-ngay" hidden>
+      <h1 class="bcn-h1">Lập báo cáo</h1>
+      <div class="m-cot">
+        <div>
+          <section class="panel m-the">
+            <h2>1. Báo cáo hôm trước</h2>
+            <div class="m-hang">
+              <label class="bcn-rong">Chọn tệp báo cáo
+                <input class="input bcn-rong" id="bcn-tep" type="file" accept=".xlsx,.zip" multiple>
+              </label>
+              <p id="bcn-tinh-trang" class="m-mo bcn-rong" role="status">Chọn báo cáo XLSX hoặc ZIP. Bản mới nhất theo tên tệp được dùng làm hôm trước.</p>
+              <label class="bcn-rong">Tệp hôm trước
+                <input class="input" id="bcn-hom-truoc" readonly placeholder="Chưa nạp tệp">
+              </label>
+              <label>Ngày báo cáo<input class="input" id="bcn-ngay" type="date" disabled></label>
+            </div>
+          </section>
+          <section class="panel m-the"><h2>2. Đất đắp · đổ thải</h2><div id="bcn-dat" class="m-mo">Chưa nạp tệp.</div></section>
+          <section class="panel m-the"><h2>3. Nhân sự</h2><div id="bcn-nhan-su" class="m-mo">Chưa nạp tệp.</div></section>
+        </div>
+        <div>
+          <section class="panel m-the">
+            <h2>4. Khối lượng · hạng mục đang thi công</h2>
+            <input class="input bcn-rong bcn-tim" id="bcn-tim" type="search" placeholder="Thêm hạng mục khác: gõ tên để tìm…" aria-label="Tìm hạng mục khác" disabled>
+            <div id="bcn-ket-qua" class="bcn-ket-qua" hidden></div>
+            <div class="m-cuon" id="bcn-bang"><p class="m-mo">Nạp báo cáo hôm trước để nhập khối lượng.</p></div>
+            <div class="m-chan">
+              <span class="m-mo">File mới, giữ mẫu và công thức.</span>
+              <button type="button" class="btn primary" id="bcn-xuat" disabled>Xuất báo cáo</button>
+            </div>
+            <p id="bcn-xuat-trang-thai" class="m-mo" role="status"></p>
+          </section>
+          <div class="m-canh" id="bcn-canh-bao" role="status" hidden></div>
+        </div>
+      </div>
+    </section>
+    <section id="bcn-trang-thang" role="tabpanel" aria-labelledby="bcn-tab-thang" hidden>
+      <h1 class="bcn-h1">Lập báo cáo tháng</h1>
+      <section class="panel m-the">
+        <h2>1. Báo cáo đã có</h2>
+        <div class="m-hang">
+          <label class="bcn-rong">Chọn báo cáo tháng trước và các báo cáo ngày trong kỳ
+            <input class="input bcn-rong" id="bct-tep" type="file" accept=".xlsx,.zip" multiple>
+          </label>
+          <p id="bct-tinh-trang" class="m-mo bcn-rong" role="status">Chọn một báo cáo tháng trước (làm mẫu) cùng các báo cáo ngày XLSX hoặc ZIP. Kỳ tính từ ngày 26 đến ngày 25.</p>
+        </div>
+      </section>
+      <section class="panel m-the" id="bct-ket-qua" hidden>
+        <h2 id="bct-ky"></h2>
+        <p class="m-mo" id="bct-tom-tat"></p>
+        <div class="m-canh" id="bct-canh-bao" role="status" hidden></div>
+        <div class="m-cuon" id="bct-bang"></div>
+        <div class="m-chan">
+          <span class="m-mo">File mới giữ mẫu và công thức. Kế hoạch và nghiệm thu để trống cho anh nhập.</span>
+          <button type="button" class="btn primary" id="bct-xuat" disabled>Xuất báo cáo tháng</button>
+        </div>
+        <p id="bct-xuat-trang-thai" class="m-mo" role="status"></p>
+      </section>
+    </section>
+    <noscript>Bật JavaScript để sử dụng module Lập báo cáo.</noscript>
+  </main>
+
+  <!-- Dialog xác nhận xóa mẫu -->
+  <dialog class="dialog panel" id="lbc-confirm-dialog" aria-labelledby="lbc-confirm-title">
+    <h2 id="lbc-confirm-title">Xác nhận xóa mẫu</h2>
+    <p id="lbc-confirm-body"></p>
+    <div class="actions">
+      <button type="button" class="btn ghost compact" id="lbc-confirm-cancel">Hủy</button>
+      <button type="button" class="btn primary compact" id="lbc-confirm-ok">Xóa</button>
+    </div>
+  </dialog>
+</body>
+</html>

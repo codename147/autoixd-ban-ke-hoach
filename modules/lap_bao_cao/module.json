@@ -1,0 +1,10 @@
+{
+  "id": "lap_bao_cao",
+  "ten": "Lập báo cáo",
+  "phien_ban": "1.0",
+  "mo_ta": "Lập báo cáo Word/Excel theo mẫu tải lên từ nhiều nguồn dữ liệu (tự tổng hợp hoặc AI).",
+  "nhom": "Nội nghiệp",
+  "web": "web/index.html",
+  "api": "/api/module/lap_bao_cao",
+  "bat_mac_dinh": true
+}

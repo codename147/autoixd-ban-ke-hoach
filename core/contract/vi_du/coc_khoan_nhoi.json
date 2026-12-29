@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "du_an": "VI-DU-01",
+  "hang_muc": [
+    {
+      "id": "M1-COC-D1500-BT",
+      "ma_hieu": null,
+      "ten": "Bê tông cọc khoan nhồi D1500, mố M1",
+      "cau_kien": { "loai": "coc", "vi_tri": "M1", "so_hieu": "C1" },
+      "don_vi": "m3",
+      "khoi_luong": 12.37003,
+      "cong_thuc": "pi*0.75^2*7.0",
+      "nguon": [{ "loai": "ban_ve", "mo_ta": "Mặt cắt cọc mố M1", "file": "TKBVTC_M1.pdf", "trang": 12, "vung": "bảng 3" }],
+      "do_tin_cay": "vua",
+      "qd_ref": ["QĐ-07"],
+      "lan": "agy2",
+      "trang_thai": "boc",
+      "thoi_diem": "2026-12-02T10:00:00+07:00"
+    },
+    {
+      "id": "M1-COC-D1500-TL",
+      "ten": "Thép cọc khoan nhồi D1500, mố M1",
+      "cau_kien": { "loai": "coc", "vi_tri": "M1", "so_hieu": "C1" },
+      "don_vi": "kg",
+      "khoi_luong": 842.5,
+      "nguon": [
+        { "loai": "ban_ve", "mo_ta": "Bảng thống kê thép cọc", "file": "TKBVTC_M1.pdf", "trang": 13 },
+        { "loai": "zalo", "mo_ta": "Báo cáo lồng thép hạ xong", "thoi_diem": "2026-12-01T16:05:00+07:00" }
+      ],
+      "do_tin_cay": "thap",
+      "lan": "agy2",
+      "trang_thai": "boc",
+      "ghi_chu": "Chờ xác nhận số đai cứng."
+    }
+  ]
+}

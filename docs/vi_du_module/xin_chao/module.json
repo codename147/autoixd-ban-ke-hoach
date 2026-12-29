@@ -1,0 +1,10 @@
+{
+  "id": "xin_chao",
+  "ten": "Xin chào",
+  "phien_ban": "1.0",
+  "hop_dong": "1",
+  "mo_ta": "Module mẫu với một trang giao diện và một API chào.",
+  "nhom": "Khác",
+  "web": "web/index.html",
+  "bat_mac_dinh": false
+}

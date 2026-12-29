@@ -1,0 +1,13 @@
+{
+  "id": "app_ngoai_mau",
+  "ten": "App ngoài mẫu",
+  "phien_ban": "1.0",
+  "hop_dong": "1",
+  "mo_ta": "Mẫu app kiểu b chạy trên cổng cục bộ riêng, có kiểm mã phiên.",
+  "nhom": "Khác",
+  "chay": {
+    "lenh": ["python", "-I", "-u", "-B", "app.py"],
+    "dia_chi": "http://127.0.0.1:8866/"
+  },
+  "bat_mac_dinh": false
+}

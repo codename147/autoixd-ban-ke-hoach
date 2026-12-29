@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifest module AutoIXD",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "ten", "phien_ban", "mo_ta", "nhom", "bat_mac_dinh"],
+  "oneOf": [
+    {"required": ["web"], "not": {"required": ["chay"]}},
+    {"required": ["chay"], "not": {"anyOf": [{"required": ["web"]}, {"required": ["api"]}]}}
+  ],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+    "ten": {"type": "string", "pattern": "\\S"},
+    "phien_ban": {"type": "string", "pattern": "\\S"},
+    "hop_dong": {"type": "string", "const": "1", "default": "1"},
+    "mo_ta": {"type": "string", "pattern": "\\S"},
+    "nhom": {"enum": ["QS", "KCS", "Nội nghiệp", "Khác"]},
+    "web": {"type": "string", "pattern": "^[^/].*\\.[Hh][Tt][Mm][Ll]$"},
+    "api": {"type": "string", "pattern": "^/api/module/[a-z][a-z0-9_]{0,63}$"},
+    "chay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lenh", "dia_chi"],
+      "properties": {
+        "lenh": {
+          "type": "array",
+          "minItems": 1,
+          "prefixItems": [{"type": "string", "pattern": "\\S", "not": {"pattern": "\\u0000"}}],
+          "items": {"type": "string", "not": {"pattern": "\\u0000"}}
+        },
+        "dia_chi": {
+          "type": "string",
+          "pattern": "^http://127\\.0\\.0\\.1:(?!8765(?:[/?#]|$))(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])(?:[/?#][^\\s\\\\\\u0000-\\u001f\\u007f]*)?(?![\\s\\S])"
+        }
+      }
+    },
+    "gop_vao": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+    "ten_tab_con": {"type": "string", "pattern": "\\S"},
+    "bat_mac_dinh": {"type": "boolean"}
+  }
+}

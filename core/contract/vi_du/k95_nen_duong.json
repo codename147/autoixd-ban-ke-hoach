@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "du_an": "VI-DU-01",
+  "hang_muc": [
+    {
+      "id": "K95-C01",
+      "ten": "Đắp nền đường K95, đoạn cọc C01",
+      "cau_kien": { "loai": "nen_duong", "so_hieu": "C01", "ly_trinh": "Km0+000 - Km0+020" },
+      "don_vi": "m3",
+      "khoi_luong": 104.554,
+      "cong_thuc": "5.2277*20",
+      "nguon": [{ "loai": "bang_tinh", "mo_ta": "Phụ lục khối lượng nghiệm thu, dòng C01", "file": "vi_du.xlsx", "trang": 1 }],
+      "do_tin_cay": "cao",
+      "lan": "nguoi",
+      "trang_thai": "nghiem_thu"
+    },
+    {
+      "id": "K95-C02",
+      "ten": "Đắp nền đường K95, đoạn cọc C02",
+      "cau_kien": { "loai": "nen_duong", "so_hieu": "C02", "ly_trinh": "Km0+020 - Km0+030" },
+      "don_vi": "m3",
+      "khoi_luong": 52.277,
+      "cong_thuc": "5.2277*10",
+      "nguon": [{ "loai": "bang_tinh", "mo_ta": "Phụ lục khối lượng nghiệm thu, dòng C02", "file": "vi_du.xlsx", "trang": 1 }],
+      "do_tin_cay": "cao",
+      "lan": "nguoi",
+      "trang_thai": "nghiem_thu",
+      "ky_tt": 1
+    }
+  ]
+}

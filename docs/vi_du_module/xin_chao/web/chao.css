@@ -1,0 +1,6 @@
+:root { color-scheme: light dark; font: 1rem system-ui, sans-serif; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; background: Canvas; color: CanvasText; }
+main { padding: clamp(1rem, 4vw, 2rem); }
+button { font: inherit; padding: 0.5rem 0.8rem; }

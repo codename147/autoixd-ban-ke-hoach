@@ -1,0 +1,521 @@
+/* Hộp thoại dùng chung "Hỏi AI qua web" — Phương án B (mỗi bước một màn) */
+
+.hai-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--veil, rgb(5 10 19 / .70));
+  font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-overlay *,
+.hai-overlay *::before,
+.hai-overlay *::after {
+  box-sizing: border-box;
+}
+
+.hai-dialog {
+  width: min(640px, 100%);
+  max-height: min(90vh, 760px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-strong, rgb(192 212 242 / .20));
+  border-radius: 18px;
+  background: var(--surface, #1b2638);
+  color: var(--ink, #f4f7ff);
+  box-shadow: var(--shadow, 0 8px 24px rgb(4 9 20 / .28));
+  overflow: hidden;
+}
+
+.hai-head {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--line, rgb(255 255 255 / .08));
+  background: var(--top, #121a29);
+  flex: none;
+}
+
+.hai-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hai-title {
+  margin: 0;
+  font-family: var(--display, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-close {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--line, rgb(255 255 255 / .08));
+  background: var(--inset, rgb(6 13 25 / .24));
+  color: var(--muted, #adbed4);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.hai-close:hover {
+  background: var(--tile, rgb(148 175 222 / .12));
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--blue-line, rgb(115 164 255 / .38));
+  background: var(--blue-soft, rgb(99 152 255 / .12));
+  font-size: 13px;
+}
+
+.hai-session-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hai-session-label {
+  color: var(--muted, #adbed4);
+  font-weight: 600;
+}
+
+.hai-session-code {
+  font-family: var(--mono, Consolas, monospace);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--ink, #f4f7ff);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--inset, rgb(6 13 25 / .24));
+  border: 1px solid var(--blue-line, rgb(115 164 255 / .38));
+}
+
+.hai-session-note {
+  font-size: 12px;
+  color: var(--muted, #adbed4);
+}
+
+.hai-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 12px 20px 0;
+  flex: none;
+}
+
+.hai-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line, rgb(255 255 255 / .08));
+  background: var(--inset, rgb(6 13 25 / .24));
+  color: var(--muted, #adbed4);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.hai-tab:hover {
+  background: var(--tile, rgb(148 175 222 / .12));
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-tab[aria-current="step"] {
+  border-color: var(--blue-line, rgb(115 164 255 / .38));
+  background: var(--blue-soft, rgb(99 152 255 / .12));
+  color: var(--blue-text, #a6caff);
+}
+
+.hai-step-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+}
+
+.hai-body {
+  padding: 18px 20px 20px;
+  display: grid;
+  gap: 14px;
+  min-height: 360px;
+  align-content: start;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  flex: 1 1 auto;
+}
+
+.hai-pane {
+  display: grid;
+  gap: 10px;
+  padding: 14px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--line, rgb(255 255 255 / .08));
+  background: var(--glass, rgb(255 255 255 / .048));
+}
+
+.hai-pane[hidden] {
+  display: none;
+}
+
+.hai-step-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hai-step-num {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--blue-soft, rgb(99 152 255 / .12));
+  color: var(--blue-text, #a6caff);
+  border: 1px solid var(--blue-line, rgb(115 164 255 / .38));
+}
+
+.hai-step-heading h3 {
+  margin: 0;
+  font-family: var(--display, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-step-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #adbed4);
+  line-height: 1.5;
+}
+
+.hai-warn-box {
+  display: grid;
+  gap: 5px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--orange-line, rgb(239 151 76 / .36));
+  background: var(--orange-soft, rgb(239 151 76 / .11));
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-warn-box strong {
+  color: var(--orange, #ffb880);
+}
+
+.hai-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong, rgb(192 212 242 / .20));
+  border-radius: 10px;
+  background: var(--inset, rgb(6 13 25 / .24));
+  overflow: hidden;
+}
+
+.hai-file-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  font-size: 13px;
+  border-top: 1px solid var(--line, rgb(255 255 255 / .08));
+}
+
+.hai-file-list li:first-child {
+  border-top: 0;
+}
+
+.hai-file-name {
+  font-family: var(--mono, Consolas, monospace);
+  color: var(--ink, #f4f7ff);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hai-file-meta {
+  font-family: var(--mono, Consolas, monospace);
+  font-size: 12px;
+  color: var(--muted, #adbed4);
+  white-space: nowrap;
+}
+
+.hai-file-hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted, #adbed4);
+  line-height: 1.45;
+}
+
+.hai-textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong, rgb(192 212 242 / .20));
+  background: var(--inset, rgb(6 13 25 / .24));
+  color: var(--ink, #f4f7ff);
+  font: 12.5px/1.5 var(--mono, Consolas, monospace);
+  resize: vertical;
+}
+
+.hai-textarea::placeholder {
+  color: var(--quiet, #91a6c1);
+}
+
+.hai-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hai-feedback {
+  font-size: 13px;
+  color: var(--green, #8cebc0);
+  font-weight: 600;
+}
+
+.hai-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong, rgb(192 212 242 / .20));
+  background: var(--button, #34425a);
+  color: var(--ink, #f4f7ff);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.hai-btn:hover:not(:disabled) {
+  background: var(--button-hover, #435574);
+}
+
+.hai-btn:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.hai-btn[hidden] {
+  display: none;
+}
+
+.hai-btn-primary {
+  background: var(--primary, #3e66f4);
+  border-color: var(--blue-line, rgb(115 164 255 / .38));
+  color: var(--on-blue, #fff);
+}
+
+.hai-btn-primary:hover:not(:disabled) {
+  background: var(--blue-hover, #385feb);
+}
+
+.hai-btn-ghost {
+  background: transparent;
+  border-color: var(--line-strong, rgb(192 212 242 / .20));
+  color: var(--muted, #adbed4);
+}
+
+.hai-btn-ghost:hover:not(:disabled) {
+  background: var(--tile, rgb(148 175 222 / .12));
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-btn-warn {
+  background: var(--orange-soft, rgb(239 151 76 / .11));
+  border-color: var(--orange-line, rgb(239 151 76 / .36));
+  color: var(--orange, #ffb880);
+}
+
+.hai-btn-warn:hover:not(:disabled) {
+  background: var(--tile, rgb(148 175 222 / .12));
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-result-box {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong, rgb(192 212 242 / .20));
+  background: var(--inset, rgb(6 13 25 / .24));
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hai-result-box.hai-good {
+  border-color: var(--green-line, rgb(73 211 153 / .28));
+  background: var(--green-soft, rgb(59 210 146 / .105));
+}
+
+.hai-result-box.hai-warn {
+  border-color: var(--orange-line, rgb(239 151 76 / .36));
+  background: var(--orange-soft, rgb(239 151 76 / .11));
+}
+
+.hai-result-box.hai-bad {
+  border-color: var(--red-line, rgb(250 113 126 / .33));
+  background: var(--red-soft, rgb(248 96 112 / .12));
+}
+
+.hai-result-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hai-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 3px 9px;
+  border: 1px solid var(--blue-line, rgb(115 164 255 / .38));
+  color: var(--blue-text, #a6caff);
+  background: var(--blue-soft, rgb(99 152 255 / .12));
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.hai-pill.hai-good {
+  color: var(--green, #8cebc0);
+  background: var(--green-soft, rgb(59 210 146 / .105));
+  border-color: var(--green-line, rgb(73 211 153 / .28));
+}
+
+.hai-pill.hai-warn {
+  color: var(--orange, #ffb880);
+  background: var(--orange-soft, rgb(239 151 76 / .11));
+  border-color: var(--orange-line, rgb(239 151 76 / .36));
+}
+
+.hai-pill.hai-bad {
+  color: var(--red, #ffadb4);
+  background: var(--red-soft, rgb(248 96 112 / .12));
+  border-color: var(--red-line, rgb(250 113 126 / .33));
+}
+
+.hai-result-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #f4f7ff);
+}
+
+.hai-result-box.hai-good .hai-result-title {
+  color: var(--green, #8cebc0);
+}
+
+.hai-result-box.hai-warn .hai-result-title {
+  color: var(--orange, #ffb880);
+}
+
+.hai-result-box.hai-bad .hai-result-title {
+  color: var(--red, #ffadb4);
+}
+
+.hai-result-text {
+  color: var(--ink, #f4f7ff);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hai-result-sub {
+  color: var(--muted, #adbed4);
+  font-size: 12.5px;
+}
+
+.hai-result-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.hai-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 13px 20px;
+  border-top: 1px solid var(--line, rgb(255 255 255 / .08));
+  background: var(--top, #121a29);
+  flex: none;
+}
+
+.hai-foot-info {
+  font-size: 12.5px;
+  color: var(--muted, #adbed4);
+  font-weight: 600;
+}
+
+.hai-foot-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hai-overlay button:focus-visible,
+.hai-overlay textarea:focus-visible {
+  outline: 2px solid var(--blue-text, #a6caff);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .hai-overlay {
+    padding: 10px;
+  }
+  .hai-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
