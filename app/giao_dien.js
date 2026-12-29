@@ -846,12 +846,14 @@ function openFolderBrowser(targetInputId) {
   loadFolderBrowser(initial, { fallbackToDefault: Boolean(initial) });
 }
 
-// Vỏ app: ba mục ngang hàng và trang Cấu hình.
+// Vỏ app: bốn mục ngang hàng và trang Cấu hình.
 const trang = [
   ['base-request', 'Base Request', 'clipboard', 'Tổng hợp tiến độ duyệt và thời gian xử lý của tất cả đề xuất.', renderBaseRequest],
   ['lap-bao-cao', 'Lập báo cáo', 'draft', 'Lập báo cáo theo mẫu, báo cáo ngày, báo cáo tháng.', () => ''],
   ['soat-hop-dong', 'Soát hợp đồng', 'scan', 'Soát điều khoản, đơn giá hợp đồng và phụ lục.',
-    () => '<section class="panel card quiet-panel"><h2>Sắp có</h2><p class="evidence">Module Soát hợp đồng sẽ được bổ sung sau.</p></section>']
+    () => '<section class="panel card quiet-panel"><h2>Sắp có</h2><p class="evidence">Module Soát hợp đồng sẽ được bổ sung sau.</p></section>'],
+  ['gia-vat-tu', 'Dữ liệu giá vật tư', 'wallet', 'Dữ liệu giá vật tư dùng chung.',
+    () => '<section class="panel card quiet-panel"><h2>Sắp có</h2><p class="evidence">Kho giá vật tư dùng chung phục vụ lập tờ trình, khảo sát giá (đầu việc 3).</p></section>']
 ];
 const defaultHash = '#base-request';
 const configHash = '#cau-hinh';

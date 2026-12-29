@@ -3,10 +3,11 @@
 App chạy trên máy (Windows), mở trong trình duyệt. Bản tách riêng để Ban Kế hoạch chạy thử.
 
 ## Gồm gì
-Ba mục trên thanh chính:
+Bốn mục trên thanh chính:
 - **Base Request**: tổng hợp tiến độ duyệt đề xuất, tải tệp đính kèm (xem `plugins/base_request/README.md`).
 - **Lập báo cáo**: theo mẫu, báo cáo ngày, báo cáo tháng.
 - **Soát hợp đồng**: sắp có.
+- **Dữ liệu giá vật tư**: sắp có.
 
 Kèm tiện ích đọc PDF `tools/ocr` và trang Cấu hình (bánh răng) cho AI.
 
@@ -41,6 +42,9 @@ Lần đầu vào **Cấu hình** (biểu tượng bánh răng) chọn các thư
 
 ## Sắp có: Soát hợp đồng
 Module `modules/soat_hop_dong` (soát điều khoản, đơn giá hợp đồng và phụ lục) chưa có trong bản này, sẽ bổ sung sau.
+
+## Sắp có: Dữ liệu giá vật tư
+Kho giá vật tư dùng chung phục vụ lập tờ trình, khảo sát giá (đầu việc 3). Chưa có trong bản này.
 
 ## Lưu ý
 **Không đưa dữ liệu thật lên repo**: hợp đồng, báo cáo, tệp đề xuất, khoá AI, tên người. Để dữ liệu ngoài thư mục app.
