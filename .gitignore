@@ -39,3 +39,4 @@ modules_nguoi_dung/
 *.doc
 !tests/du_lieu_mau/**
 cau_hinh.json
+.venv/
