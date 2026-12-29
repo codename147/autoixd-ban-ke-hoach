@@ -287,7 +287,7 @@ class KiemModule(unittest.TestCase):
         _, du_lieu, _ = self.gui("/api/modules")
         self.assertEqual(
             {muc["id"]: muc["bat"] for muc in du_lieu["modules"]},
-            {"lap_bao_cao": True, "soat_hop_dong": True},
+            {"du_lieu_gia": True, "lap_bao_cao": True, "soat_hop_dong": True},
         )
 
 

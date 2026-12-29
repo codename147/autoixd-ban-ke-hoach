@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 import openpyxl
@@ -86,6 +87,51 @@ class TestBaoCaoThang(unittest.TestCase):
         self.assertEqual(bct._sang_thang("Kế hoạch tháng 12/2026"), "Kế hoạch tháng 1/2027")
         self.assertEqual(bct._sang_thang("Lũy kế đến 28/02/2027"), "Lũy kế đến 31/03/2027")  # 28/02 là ngày cuối tháng nên sang ngày cuối tháng sau
         self.assertEqual(bct._sang_thang("Lũy kế đến 31/01/2027"), "Lũy kế đến 28/02/2027")
+
+
+class TestKyTuChonVaNam(unittest.TestCase):
+    def test_hai_ngay_chon_loc_ky_va_dau_ky(self):
+        self.assertEqual(bct.tinh_ky(date(2026, 12, 25)), (date(2026, 12, 26), date(2027, 1, 25)))  # vắt qua năm
+        dl, raw_mau = bct.phan_tich(bo_tep(), tu=date(2026, 11, 26), den=date(2026, 12, 25))
+        self.assertEqual(next(m for m in dl["dong"] if m["dong"] == 11)["thang"], 11)  # y như kỳ mặc định
+        dl, raw_mau = bct.phan_tich(bo_tep(), tu=date(2026, 12, 8), den=date(2026, 12, 8))  # đúng ngày biên
+        self.assertEqual((dl["dau"], dl["cuoi"], dl["co"]), ("2026-12-08", "2026-12-08", ["2026-12-08"]))
+        x = next(m for m in dl["dong"] if m["dong"] == 11)
+        self.assertEqual((x["i_dau"], x["thang"]), (20, 5))  # không liền mẫu: đầu kỳ lấy lũy kế trước ngày đầu
+        self.assertTrue(any("không liền sau" in c for c in dl["canh_bao"]))
+        with self.assertRaisesRegex(LoiBaoCaoNgay, "trước hoặc bằng"):
+            bct.phan_tich(bo_tep(), tu=date(2026, 12, 9), den=date(2026, 12, 8))
+
+    def test_bao_cao_nam_gom_ngay_va_thang_khong_cong_trung(self):
+        def doi(raw, ten_sheet, k11, j11, tieu_de=None):
+            wb = openpyxl.load_workbook(io.BytesIO(raw))
+            ws = wb.active
+            ws.title, ws["J11"], ws["K11"], ws["F11"] = ten_sheet, j11, k11, "m³"
+            ws["A1"] = tieu_de or ws["A1"].value
+            out = io.BytesIO()
+            wb.save(out)
+            return out.getvalue()
+
+        nam_truoc = doi(tao_mau_thang("Lũy kế đến 31/12/2025"), "Bao cao san luong nam 2025", 5, 1,
+                        "BÁO CÁO SẢN LƯỢNG THỰC HIỆN NĂM 2025")
+        thang12 = doi(tao_mau_thang("Lũy kế đến 05/12/2026"), "Bao cao san luong thang 12", 14, 7)
+        tep = [("BCSL Năm 2025.xlsx", nam_truoc), ("BCSL Tháng 12.2026.xlsx", thang12),
+               (_ten(5), tao_xlsx(5, i=11, j=3)), (_ten(8), tao_xlsx(8, i=20, j=5))]  # ngày 05 đã nằm trong báo cáo tháng
+        dl, raw_mau = bct.phan_tich(tep, tu=date(2026, 1, 1), den=date(2026, 12, 31), loai="nam")
+        self.assertEqual(dl["mau"], "BCSL Năm 2025.xlsx")
+        x = next(m for m in dl["dong"] if m["dong"] == 11)
+        self.assertEqual((x["i_dau"], x["k_cuoi"], x["thang"]), (5, 25, 20))
+        self.assertEqual((x["theo_ngay"], x["tong_ngay"]), ({"2026-12": 12}, 12))  # 7 + 5, không cộng 3 của ngày 05
+        self.assertIn("2026-01", dl["thieu"])
+        self.assertTrue(any("đã nằm trong báo cáo tháng" in c for c in dl["bo_qua"]))
+        ten, raw = bct.xuat(raw_mau, dl)
+        self.assertEqual(ten, "BCSL Năm 2026 KH2027.xlsx")
+        wb = openpyxl.load_workbook(io.BytesIO(raw))
+        ws = wb["Bao cao san luong nam 2026"]
+        self.assertEqual(ws["A1"].value, "BÁO CÁO SẢN LƯỢNG THỰC HIỆN NĂM 2026")
+        self.assertEqual((ws["I6"].value, ws["J6"].value, ws["J11"].value), ("Năm 2025", "Năm 2026", 20))
+        self.assertEqual((ws["L5"].value, ws["M6"].value), ("kế hoạch năm 2027", "Lũy kế đến 31/12/2027"))
+        self.assertEqual([c.value for c in wb["Theo doi tung ngay"][2]][3:5], ["01/2026", "02/2026"])
 
 
 class TestBaoCaoThangSua(unittest.TestCase):

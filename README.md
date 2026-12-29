@@ -24,7 +24,7 @@ App vẫn dùng được AI miễn phí trên web (claude.ai, ChatGPT, Gemini...
 2. Bấm chép câu lệnh, dán vào AI.
 3. Dán câu trả lời (hoặc tải tệp .json / .txt AI trả) vào app, bấm kiểm. App kiểm định dạng và đánh dấu chỗ cần xem lại.
 
-Máy có Claude Code, Codex hoặc agy (đăng nhập bằng tài khoản của mỗi người) thì chọn chế độ AI để app tự gọi.
+Máy có Claude Code, ChatGPT (Codex) hoặc Gemini CLI / Antigravity (đăng nhập bằng tài khoản của mỗi người) thì chọn chế độ AI để app tự gọi.
 Base Request không dùng AI.
 
 ## OCR (đọc PDF scan)

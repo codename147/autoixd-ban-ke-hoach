@@ -1,0 +1,10 @@
+{
+  "id": "du_lieu_gia",
+  "ten": "Dữ liệu giá vật tư",
+  "phien_ban": "1.0",
+  "mo_ta": "Tra giá vật tư đã thu thập từ tệp CSV hoặc Excel: lọc, tổng hợp theo mặt hàng, gộp thêm dữ liệu.",
+  "nhom": "Nội nghiệp",
+  "web": "web/index.html",
+  "api": "/api/module/du_lieu_gia",
+  "bat_mac_dinh": true
+}

@@ -849,10 +849,9 @@ function openFolderBrowser(targetInputId) {
 // Vỏ app: bốn mục ngang hàng và trang Cấu hình.
 const trang = [
   ['base-request', 'Base Request', 'clipboard', 'Tổng hợp tiến độ duyệt và thời gian xử lý của tất cả đề xuất.', renderBaseRequest],
-  ['lap-bao-cao', 'Lập báo cáo', 'draft', 'Lập báo cáo theo mẫu, báo cáo ngày, báo cáo tháng.', () => ''],
+  ['lap-bao-cao', 'Lập báo cáo', 'draft', 'Lập báo cáo theo mẫu, báo cáo ngày, báo cáo tháng, báo cáo năm.', () => ''],
   ['soat-hop-dong', 'Soát hợp đồng', 'scan', 'Soát điều khoản, đơn giá hợp đồng và phụ lục.', () => ''],
-  ['gia-vat-tu', 'Dữ liệu giá vật tư', 'wallet', 'Dữ liệu giá vật tư dùng chung.',
-    () => '<section class="panel card quiet-panel"><h2>Sắp có</h2><p class="evidence">Kho giá vật tư dùng chung phục vụ lập tờ trình, khảo sát giá (đầu việc 3).</p></section>']
+  ['gia-vat-tu', 'Dữ liệu giá vật tư', 'wallet', 'Tra giá vật tư, tổng hợp theo mặt hàng, gộp thêm dữ liệu.', () => '']
 ];
 const defaultHash = '#base-request';
 const configHash = '#cau-hinh';
@@ -872,7 +871,7 @@ content.innerHTML = trang.map(([id, , , , render]) =>
   + `<section class="content" id="view-cau-hinh" aria-labelledby="page-title" hidden>${statusLine('config-status')}
     <section aria-labelledby="nhan-cau-hinh-ai">
       <h2 id="nhan-cau-hinh-ai" class="section-title">AI Agent</h2>
-      <p class="evidence">Máy không cài Claude Code, Codex hay agy vẫn dùng AI được: trong Lập báo cáo bấm "Hỏi AI qua web".</p>
+      <p class="evidence">Máy không cài Claude Code, ChatGPT (Codex) hay Gemini CLI / Antigravity vẫn dùng AI được: bấm "Hỏi AI qua web".</p>
       <p id="trang-thai-cau-hinh-ai" class="evidence" role="status">Mở ứng dụng qua máy chủ để cấu hình agent.</p>
       <div id="the-ai" class="grid"></div>
       <details class="panel card" id="cau-hinh-mang-ai" hidden>
@@ -923,7 +922,8 @@ if (location.protocol === 'http:') {
 
 const moduleTheoTrang = new Map([
   ['lap-bao-cao', 'lap_bao_cao'],
-  ['soat-hop-dong', 'soat_hop_dong']
+  ['soat-hop-dong', 'soat_hop_dong'],
+  ['gia-vat-tu', 'du_lieu_gia']
 ]);
 const khungModule = new Map();
 let danhSachModule = [];

@@ -33,6 +33,9 @@ mark { background: var(--orange-soft); color: var(--orange); font-weight: 700; b
 .tep .o input[type=number] { width: 70px; min-height: 30px; }
 .tep .o label.ngang { display: flex; gap: 5px; align-items: center; }
 .hang.tep { flex-direction: row; }
-.tomtat { white-space: pre-wrap; }
+/* span trong .tep bị nowrap ở trên, phải chọn đủ mạnh để chữ dài xuống dòng */
+.tep span.tomtat, #dong-rui-ro td:nth-child(n+4), #dong-don-gia td:nth-child(2), #tai-lieu {
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; min-width: 0; }
+.tep span.tomtat { flex: 1 1 100%; }
 .loi { color: var(--red); }
 [hidden] { display: none !important; }

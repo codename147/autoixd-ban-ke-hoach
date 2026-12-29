@@ -1,6 +1,8 @@
 """Báo cáo tháng: số tháng = lũy kế cuối kỳ trừ lũy kế đầu kỳ, làm trên mẫu là báo cáo tháng trước.
 
-Kỳ 26 tháng trước đến 25 tháng này. Dòng của mẫu tháng trùng số dòng của báo cáo ngày (cùng khung hạng mục).
+Kỳ mặc định 26 tháng trước đến 25 tháng này (báo cáo năm: 01/01 đến 31/12), người dùng sửa được hai ngày.
+Báo cáo năm (loai="nam") dùng chung mã: mẫu là báo cáo năm trước, số liệu gom theo tháng từ báo cáo ngày hoặc báo cáo tháng.
+Dòng của mẫu tháng trùng số dòng của báo cáo ngày (cùng khung hạng mục).
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ from .bao_cao_ngay import (MIME, _KHOA, CanChonSheet, _cap_tieu_de, _NS, _REL, L
                            _rel_muc, _Sheet, _so, _Styles, _them, _txt, _xml, ngay_tu_ten)
 
 TEN_SHEET = "bao cao san luong thang"
+TEN_SHEET_NAM = "bao cao san luong nam"
 _NGAY3 = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
 _DAU = r"\s*[/.\-]\s*|\s+n[ăa]m\s+"  # giữa tháng và năm
 _THANG_NAM = re.compile(rf"(?i)(th[áa]ng)\s+(\d{{1,2}})({_DAU})(\d{{4}})")
@@ -52,8 +55,30 @@ def _sang_thang(s):
     return _THANG.sub(lambda m: f"{m[1]} {int(m[2]) % 12 + 1}", s)
 
 
+_MOC_NAM = re.compile(rf"(?i)(\d{{1,2}})/(\d{{1,2}})/(\d{{4}})|(th[áa]ng)\s+\d{{1,2}}(?:{_DAU})(\d{{4}})|(n[ăa]m)\s+(\d{{4}})")
+
+
+def _sang_nam(s, k, nam_sau):
+    """Tiêu đề báo cáo năm: dời năm k bước; "tháng m/yyyy" thành "năm yyyy", "tháng m" trơn thành "năm <nam_sau>"."""
+    def chu_nam(chu):
+        return "NĂM" if chu.isupper() else "Năm" if chu[0].isupper() else "năm"
+
+    def doi(m):
+        if m[3]:
+            d, t, n = int(m[1]), int(m[2]), int(m[3]) + k
+            return f"{min(d, _cuoi_thang(n, t)):02d}/{t:02d}/{n}"
+        return f"{chu_nam(m[4])} {int(m[5]) + k}" if m[4] else f"{m[6]} {int(m[7]) + k}"
+
+    s = _MOC_NAM.sub(doi, s)
+    return _THANG.sub(lambda m: f"{chu_nam(m[1])} {nam_sau}", s)
+
+
 def _ten_sheet_thang(wb):
-    return next((n for n in wb.sheetnames if _bo_dau(n).startswith(TEN_SHEET)), None)
+    return next((n for n in wb.sheetnames if _bo_dau(n).startswith((TEN_SHEET, TEN_SHEET_NAM))), None)
+
+
+def _la_mau_nam(sheet):
+    return _bo_dau(sheet).startswith(TEN_SHEET_NAM)
 
 
 def _doc_dau_ky(raw, ten):
@@ -90,29 +115,56 @@ def _khoa_ten(nhom, ten):
     return [(t, ten), (t[-1:], ten), ((), ten)]
 
 
+def _duyet_hang(ws):
+    """(dòng, mục cha, hàng A..K) của sheet tháng/năm; mục cha dựng như báo cáo ngày."""
+    tieu_de = []
+    for r, h in enumerate(ws.iter_rows(max_col=11, values_only=True), 1):
+        if len(h) < 11 or h[3] is None:
+            continue
+        nhom = None
+        if r >= 8 and _chu(h[3]):
+            if not _chu(h[5]):
+                cap = _cap_tieu_de(h[1])
+                tieu_de = [(i, t) for i, t in tieu_de if i < cap] + [(cap, _chu(h[3]))]
+            else:
+                nhom = " › ".join(t for _, t in tieu_de)
+        yield r, nhom, h
+
+
 def _doc_mau(raw, sheet):
-    """({dòng: (tên cột D, giá trị K)}, chỉ mục khớp tên) của sheet tháng trong mẫu; mục cha dựng như báo cáo ngày."""
+    """({dòng: (tên cột D, giá trị K)}, chỉ mục khớp tên) của sheet tháng trong mẫu."""
     with io.BytesIO(raw) as b:
         wb = openpyxl.load_workbook(b, read_only=True, data_only=True, keep_links=False)
         try:
-            o, chi_muc, tieu_de, chuoi = {}, [{}, {}, {}], [], []
-            for r, h in enumerate(wb[sheet].iter_rows(max_col=11, values_only=True), 1):
-                if len(h) < 11 or h[3] is None:
-                    continue
+            o, chi_muc, chuoi = {}, [{}, {}, {}], []
+            for r, nhom, h in _duyet_hang(wb[sheet]):
                 o[r] = (_chu(h[3]), h[10])
-                if r < 8 or not _chu(h[3]):
+                if nhom is None:
                     continue
-                if not _chu(h[5]):
-                    cap = _cap_tieu_de(h[1])
-                    tieu_de = [(i, t) for i, t in tieu_de if i < cap] + [(cap, _chu(h[3]))]
-                    continue
-                nhom = " › ".join(t for _, t in tieu_de)
                 for cap, k in zip(chi_muc, _khoa_ten(nhom, h[3])):
                     cap.setdefault(k, []).append(r)
                 chuoi.append((r, _the(nhom, h[3], h[5])))
             return o, {"khoa": chi_muc, "chuoi": chuoi}
         finally:
             wb.close()
+
+
+def _doc_thang(raw, sheet):
+    """Báo cáo tháng làm nguồn cho báo cáo năm: cùng dạng "muc" như báo cáo ngày (đầu kỳ = K - J)."""
+    so = lambda v: float(v) if isinstance(v, (int, float)) else 0.0
+    with io.BytesIO(raw) as b:
+        wb = openpyxl.load_workbook(b, read_only=True, data_only=True, keep_links=False)
+        try:
+            return {r: {"dong": r, "ten": _chu(h[3]), "dvt": _chu(h[5]), "nhom": nhom,
+                        "i": so(h[10]) - so(h[9]), "j": so(h[9]), "k": so(h[10])}
+                    for r, nhom, h in _duyet_hang(wb[sheet]) if nhom is not None}
+        finally:
+            wb.close()
+
+
+def _thang_truoc(d):
+    t, n = (12, d.year - 1) if d.month == 1 else (d.month - 1, d.year)
+    return date(n, t, min(d.day, _cuoi_thang(n, t)))
 
 
 def _the(nhom, ten, dvt):
@@ -167,7 +219,10 @@ def _chon_mau(mau):
     return mau[-1]
 
 
-def phan_tich(tep, chon_sheet=None):
+def phan_tich(tep, chon_sheet=None, *, tu=None, den=None, loai="thang"):
+    nam = loai == "nam"
+    if tu is not None and den is not None and tu > den:
+        raise LoiBaoCaoNgay("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")
     co_ngay, mau, bo_qua = [], [], []
     for _, ten, raw in _duyet_tep(tep):
         ngay = ngay_tu_ten(ten)
@@ -179,29 +234,75 @@ def phan_tich(tep, chon_sheet=None):
                 bo_qua.append(f"{ten}: tên không có ngày báo cáo và không phải báo cáo tháng")
         else:
             co_ngay.append((ngay, ten, raw))
-    ten_mau, raw_mau, sheet, cuoi_truoc = _chon_mau(mau)
-    bo_qua += [f"{m[0]}: báo cáo tháng cũ hơn mẫu đang dùng" for m in mau if m[0] != ten_mau]
-    dau, cuoi = tinh_ky(cuoi_truoc)
+    thang_trong_ky = []
+    if nam:
+        mau_nam = [m for m in mau if _la_mau_nam(m[2])]
+        thang = [m for m in mau if not _la_mau_nam(m[2])]
+        dau_tam = tu or (max(mau_nam, key=lambda m: m[3])[3] + timedelta(1) if mau_nam else None)
+        if dau_tam is None:
+            raise LoiBaoCaoNgay("Cần chọn khoảng ngày và một báo cáo năm trước (làm mẫu).")
+        cuoi_tam = den or date(dau_tam.year, 12, 31)
+        thang_trong_ky = [m for m in thang if dau_tam <= m[3] <= cuoi_tam]
+        ung_vien = [m for m in mau_nam if m[3] < cuoi_tam] or [m for m in thang if m[3] < dau_tam]
+        if not ung_vien:
+            raise LoiBaoCaoNgay("Cần một báo cáo năm trước (tệp .xlsx có sheet “Bao cao san luong nam”, "
+                                "lần đầu dùng báo cáo tháng cuối năm trước) để làm mẫu.")
+        ten_mau, raw_mau, sheet, cuoi_truoc = _chon_mau(ung_vien)
+        trong_ky = {m[0] for m in thang_trong_ky}
+        bo_qua += [f"{m[0]}: không làm mẫu, không nằm trong kỳ" for m in mau if m[0] != ten_mau and m[0] not in trong_ky]
+    else:
+        bo_qua += [f"{m[0]}: báo cáo năm, không dùng cho báo cáo tháng" for m in mau if _la_mau_nam(m[2])]
+        ten_mau, raw_mau, sheet, cuoi_truoc = _chon_mau([m for m in mau if not _la_mau_nam(m[2])])
+        bo_qua += [f"{m[0]}: báo cáo tháng cũ hơn mẫu đang dùng" for m in mau
+                   if m[0] != ten_mau and not _la_mau_nam(m[2])]
+    dau = tu or cuoi_truoc + timedelta(1)
+    cuoi = den or (date(dau.year, 12, 31) if nam else tinh_ky(cuoi_truoc)[1])
+    if cuoi <= cuoi_truoc or cuoi < dau:
+        raise LoiBaoCaoNgay("Ngày báo cáo phải sau ngày lũy kế của mẫu tháng trước.")
+    noi_tiep = dau == cuoi_truoc + timedelta(1)
     # Chỉ đọc tệp trong kỳ; tệp cũ ngoài kỳ (kể cả trùng ngày, thiếu sheet) chỉ được liệt kê.
-    theo_ngay = {}
+    theo_ngay, tep_ngay, phu = {}, {}, []
+    for ten, raw, sheet_thang, d in sorted(thang_trong_ky, key=lambda m: m[3]):
+        ma = hashlib.sha256(raw).digest()
+        if d in theo_ngay:
+            if ma != theo_ngay[d][1]:
+                raise LoiBaoCaoNgay(f"Có hai báo cáo tháng khác nhau cùng lũy kế đến {d:%d/%m/%Y}; chỉ chọn một bản.")
+            continue
+        theo_ngay[d] = (_doc_thang(raw, sheet_thang), ma)
+        phu.append((_thang_truoc(d), d))
+    trung = []
     for ngay, ten, raw in co_ngay:
         if not dau <= ngay <= cuoi:
             bo_qua.append(f"{ten}: ngoài kỳ {dau:%d/%m/%Y}–{cuoi:%d/%m/%Y}")
             continue
-        if ngay in theo_ngay:
-            if hashlib.sha256(raw).digest() == theo_ngay[ngay][1]:
+        if ngay.isoformat() in tep_ngay:
+            if hashlib.sha256(raw).digest() == hashlib.sha256(tep_ngay[ngay.isoformat()][1]).digest():
                 continue
             raise LoiBaoCaoNgay(f"Có hai bản khác nhau cho ngày {ngay:%d/%m/%Y}; chỉ chọn một bản.")
-        theo_ngay[ngay] = (_doc_xlsx(ten, raw, ngay, (chon_sheet or {}).get(ten))["muc"], hashlib.sha256(raw).digest())
+        ngay_doc = _doc_xlsx(ten, raw, ngay, (chon_sheet or {}).get(ten))
+        tep_ngay[ngay.isoformat()] = (ten, raw, ngay_doc["sheet_sl"])
+        if any(a < ngay <= b for a, b in phu):
+            trung.append(ngay)  # khối lượng ngày này đã nằm trong báo cáo tháng
+        else:
+            theo_ngay[ngay] = (ngay_doc["muc"], None)
+    if trung:
+        bo_qua.append(f"{len(trung)} báo cáo ngày ({min(trung):%d/%m}–{max(trung):%d/%m}) đã nằm trong báo cáo tháng, "
+                      "không cộng thêm khối lượng")
     ngay_ky = sorted(theo_ngay)
     if not ngay_ky:
         raise LoiBaoCaoNgay(f"Không có báo cáo ngày nào trong kỳ {dau:%d/%m/%Y} đến {cuoi:%d/%m/%Y}.")
     ngay_cuoi = ngay_ky[-1]
-    thieu = [(dau + timedelta(i)).isoformat() for i in range((ngay_cuoi - dau).days + 1)
-             if dau + timedelta(i) not in theo_ngay]
+    if nam:  # báo cáo năm gom theo tháng: thiếu = tháng không có báo cáo nào
+        co_thang = {d.isoformat()[:7] for d in theo_ngay}
+        thieu = [c for c in _cac_cot(dau, ngay_cuoi, nam) if c not in co_thang]
+    else:
+        thieu = [c for c in _cac_cot(dau, ngay_cuoi, nam) if date.fromisoformat(c) not in theo_ngay]
     o_mau, chi_muc = _doc_mau(raw_mau, sheet)
     # Mỗi ngày: khung khớp mẫu (cùng tên ở cùng số dòng) thì theo số dòng; khung khác thì khớp theo tên + mục cha.
     theo_dong, khong_khop, canh_bao = {}, {}, []
+    if not noi_tiep and tu is not None:
+        canh_bao.append(f"Ngày bắt đầu {dau:%d/%m/%Y} không liền sau lũy kế của mẫu ({cuoi_truoc:%d/%m/%Y}): "
+                        "đầu kỳ lấy lũy kế trước báo cáo đầu tiên trong kỳ.")
     for d in ngay_ky:
         muc = theo_ngay[d][0]
         if all(o_mau.get(m["dong"], ("",))[0] == _chu(m["ten"]) for m in muc.values()):
@@ -225,26 +326,35 @@ def phan_tich(tep, chon_sheet=None):
             cb.append(f"có trong báo cáo ngày {co[-1]:%d/%m} nhưng không có ở ngày {ngay_cuoi:%d/%m}; không ghi vào sheet tháng")
         i_ngay = theo_dong[r][co[0]]["i"]
         try:
-            i_dau = _so(o_mau[r][1], f"K{r}") or 0
+            i_dau = (_so(o_mau[r][1], f"K{r}") or 0) if noi_tiep else i_ngay
         except LoiBaoCaoNgay:
             cb.append(f"ô K{r} báo cáo tháng trước không phải số, coi đầu kỳ bằng 0")
             i_dau = 0
         if abs(i_ngay - i_dau) > 1e-6:
-            cb.append(f"lũy kế kỳ trước ở báo cáo ngày {co[0]:%d/%m} là {i_ngay:g}, khác lũy kế đến "
-                      f"{cuoi_truoc:%d/%m} của báo cáo tháng trước là {i_dau:g}; đầu kỳ lấy {i_dau:g}")
+            cb.append(f"lũy kế kỳ trước ở báo cáo {'' if nam else 'ngày '}{co[0]:%d/%m} là {i_ngay:g}, khác lũy kế đến "
+                      f"{cuoi_truoc:%d/%m} của báo cáo {'mẫu' if nam else 'tháng trước'} là {i_dau:g}; đầu kỳ lấy {i_dau:g}")
         thang = m["k"] - i_dau
         if thang < -1e-9:
-            cb.append(f"số tháng âm ({thang:g}): lũy kế ngày {co[-1]:%d/%m} nhỏ hơn đầu kỳ")
-        theo = {d.isoformat(): theo_dong[r][d]["j"] for d in co if theo_dong[r][d]["j"]}
+            cb.append(f"số {'năm' if nam else 'tháng'} âm ({thang:g}): lũy kế ngày {co[-1]:%d/%m} nhỏ hơn đầu kỳ")
+        theo = {}
+        for d in co:
+            if theo_dong[r][d]["j"]:
+                c = d.isoformat()[:7] if nam else d.isoformat()
+                theo[c] = theo.get(c, 0) + theo_dong[r][d]["j"]
         tong = sum(theo.values())
         dong.append({"dong": r if co[-1] == ngay_cuoi else None, "ten": m["ten"], "dvt": m["dvt"], "nhom": m["nhom"],
                      "i_dau": i_dau, "k_cuoi": m["k"], "thang": thang, "theo_ngay": theo, "tong_ngay": tong,
                      "chenh": thang - tong, "hoat_dong": bool(theo) or abs(thang) > 1e-9 or bool(cb), "canh_bao": cb})
         canh_bao += [f"Dòng {r} – {m['ten']}: {c}" for c in cb]
-    return {"mau": ten_mau, "sheet": sheet, "dau": dau.isoformat(), "cuoi": cuoi.isoformat(),
+    # số bước dời tiêu đề: tháng/năm của ngày kết thúc so với lũy kế của mẫu; không chọn ngày thì như cũ (1 tháng)
+    buoc = cuoi.year - cuoi_truoc.year
+    if not nam:
+        buoc = 1 if tu is None else max(buoc * 12 + cuoi.month - cuoi_truoc.month, 0)
+    dl = {"loai": loai, "buoc": buoc, "mau": ten_mau, "sheet": sheet, "dau": dau.isoformat(), "cuoi": cuoi.isoformat(),
             "cuoi_truoc": cuoi_truoc.isoformat(), "ngay_cuoi": ngay_cuoi.isoformat(),
             "co": [d.isoformat() for d in ngay_ky], "thieu": thieu, "dong": dong, "canh_bao": canh_bao,
-            "bo_qua": bo_qua}, raw_mau
+            "bo_qua": bo_qua}
+    return dl, raw_mau
 
 
 def _co_f(c):
@@ -333,23 +443,34 @@ def _o_xml(ref, val=None, *, f=None, s=None):
     return f'<c r="{ref}"{a}>{noi}</c>' if noi or s is not None else ""
 
 
+def _cac_cot(dau, cuoi, nam):
+    """Khoá cột từ dau đến cuoi: từng ngày "yyyy-mm-dd", báo cáo năm thì từng tháng "yyyy-mm"."""
+    ds = [(dau + timedelta(i)).isoformat() for i in range((cuoi - dau).days + 1)]
+    return list(dict.fromkeys(d[:7] for d in ds)) if nam else ds
+
+
 def _sheet_theo_doi(dl, styles):
+    nam = dl.get("loai") == "nam"
     dau, ngay_cuoi = date.fromisoformat(dl["dau"]), date.fromisoformat(dl["ngay_cuoi"])
-    ngay = [dau + timedelta(i) for i in range((ngay_cuoi - dau).days + 1)]
+    cuoi = date.fromisoformat(dl["cuoi"])
+    cot = _cac_cot(dau, ngay_cuoi, nam)
+    nhan = [f"{c[5:7]}/{c[:4]}" if nam else f"{c[8:10]}/{c[5:7]}" for c in cot]
     thieu, dam, cam = set(dl["thieu"]), _kieu(styles, dam=True), _kieu(styles, cam=True)
-    n = len(ngay)
+    n = len(cot)
+    don_vi = "THÁNG" if nam else "NGÀY"
     c_tong, c_thang, c_chenh, c_ghi = (_cot(4 + n + i) for i in range(4))
-    hang = [[_o_xml("A1", f"SẢN LƯỢNG TỪNG NGÀY, KỲ {dau:%d/%m/%Y} ĐẾN {ngay_cuoi:%d/%m/%Y}", s=dam)],
+    hang = [[_o_xml("A1", f"SẢN LƯỢNG TỪNG {don_vi}, KỲ {dau:%d/%m/%Y} ĐẾN {cuoi:%d/%m/%Y}", s=dam)],
             [_o_xml(f"{_cot(i + 1)}2", t, s=dam) for i, t in enumerate(["Nhóm", "Hạng mục", "ĐVT"])]
-            + [_o_xml(f"{_cot(4 + i)}2", f"{d:%d/%m}", s=cam if d.isoformat() in thieu else dam) for i, d in enumerate(ngay)]
-            + [_o_xml(f"{c}2", t, s=dam) for c, t in ((c_tong, "Cộng các ngày (ΣJ)"), (c_thang, "Số tháng (lũy kế)"),
+            + [_o_xml(f"{_cot(4 + i)}2", nhan[i], s=cam if c in thieu else dam) for i, c in enumerate(cot)]
+            + [_o_xml(f"{c}2", t, s=dam) for c, t in ((c_tong, f"Cộng các {don_vi.lower()} (ΣJ)"),
+                                                       (c_thang, f"Số {'năm' if nam else 'tháng'} (lũy kế)"),
                                                        (c_chenh, "Chênh lệch"), (c_ghi, "Ghi chú"))]]
     for x in dl["dong"]:
         if not x["hoat_dong"]:
             continue
         r = len(hang) + 1
         o = [_o_xml(f"A{r}", x["nhom"]), _o_xml(f"B{r}", x["ten"]), _o_xml(f"C{r}", x["dvt"])]
-        o += [_o_xml(f"{_cot(4 + i)}{r}", x["theo_ngay"].get(d.isoformat())) for i, d in enumerate(ngay)]
+        o += [_o_xml(f"{_cot(4 + i)}{r}", x["theo_ngay"].get(c)) for i, c in enumerate(cot)]
         lech = abs(x["chenh"]) > 1e-9
         o += [_o_xml(f"{c_tong}{r}", round(x["tong_ngay"], 9), f=f"SUM(D{r}:{_cot(3 + n)}{r})"),
               _o_xml(f"{c_thang}{r}", round(x["thang"], 9)),
@@ -376,6 +497,16 @@ THEO_DOI = "Theo doi tung ngay"
 def xuat(raw_mau, dl):
     """Sửa trực tiếp XML trong gói xlsx của mẫu; mọi phần không liên quan giữ nguyên byte."""
     cuoi = date.fromisoformat(dl["ngay_cuoi"])
+    ket = date.fromisoformat(dl["cuoi"])
+    nam, buoc = dl.get("loai") == "nam", dl.get("buoc", 1)
+
+    def doi_ky(s):
+        if nam:
+            return _sang_nam(s, buoc, ket.year + 1)
+        for _ in range(buoc):
+            s = _sang_thang(s)
+        return s
+
     out = io.BytesIO()
     with ZipFile(io.BytesIO(raw_mau)) as goi, ZipFile(out, "w", ZIP_DEFLATED) as moi:
         wb_path = "xl/workbook.xml"
@@ -416,14 +547,17 @@ def xuat(raw_mau, dl):
         for r in range(1, 7):
             for c in _e(ws.ds[r], "c") if r in ws.ds else []:
                 cu = None if _co_f(c) else _chu_o(c, sst)
-                if cu and _sang_thang(cu) != cu:
-                    _dat_o(c, _sang_thang(cu))
+                if cu and doi_ky(cu) != cu:
+                    _dat_o(c, doi_ky(cu))
         for ma in ("K", "U"):
             _dat_o(ws.cell(ma, 6), f"Lũy kế đến {cuoi:%d/%m/%Y}")
+        if nam:
+            _dat_o(ws.cell("I", 6), f"Năm {ket.year - 1}")
+            _dat_o(ws.cell("J", 6), f"Năm {ket.year}")
         thay[path] = dom.toxml(encoding="utf-8")
 
         cu_ten = dl["sheet"]
-        moi_ten = _sang_thang(cu_ten)
+        moi_ten = f"Bao cao san luong nam {ket.year}" if nam else doi_ky(cu_ten)
         if moi_ten != cu_ten and moi_ten in path_cua:
             raise LoiBaoCaoNgay(f"Mẫu đã có sheet “{moi_ten}”.")
         for e in the_sheets:
@@ -491,14 +625,16 @@ def xuat(raw_mau, dl):
                 noi = noi.replace(cu_b, moi_b)
             moi.writestr(goi.getinfo(ten) if ten in goi.namelist() else ten, noi,
                          compress_type=ZIP_DEFLATED)
-    t, n = cuoi.month, cuoi.year
+    if nam:
+        return f"BCSL Năm {ket.year} KH{ket.year + 1}.xlsx", out.getvalue()
+    t, n = ket.month, ket.year
     t2, n2 = (1, n + 1) if t == 12 else (t + 1, n)
     return f"BCSL Tháng {t:02d}.{n} KHT{t2:02d}.{n2}.xlsx", out.getvalue()
 
 
 def _gon(dl):
     """Phần gửi giao diện: chỉ hạng mục đang thi công."""
-    return {k: dl.get(k, []) for k in ("mau", "dau", "cuoi", "ngay_cuoi", "co", "thieu", "canh_bao", "bo_qua")} | {
+    return {k: dl.get(k, []) for k in ("loai", "mau", "dau", "cuoi", "ngay_cuoi", "co", "thieu", "canh_bao", "bo_qua")} | {
         "muc": [{k: x[k] for k in ("ten", "dvt", "nhom", "theo_ngay", "tong_ngay", "thang", "chenh")}
                 for x in dl["dong"] if x["hoat_dong"]]}
 
@@ -517,8 +653,16 @@ def xu_ly_route(phien_dir: Path, route, payload):
                 if chon is not None and (not isinstance(chon, dict) or
                                          not all(isinstance(v, str) for v in [*chon, *chon.values()])):
                     raise LoiBaoCaoNgay("Lựa chọn sheet không hợp lệ.")
+                loai = payload.get("loai") or "thang"
+                if loai not in ("thang", "nam"):
+                    raise LoiBaoCaoNgay("Loại kỳ không hợp lệ.")
                 try:
-                    dl, raw_mau = phan_tich(((t["ten"], f.read_bytes()) for f, t in zip(paths, ds)), chon)
+                    tu, den = (date.fromisoformat(payload[k]) if payload.get(k) else None for k in ("tu", "den"))
+                except (TypeError, ValueError):
+                    raise LoiBaoCaoNgay("Ngày bắt đầu, ngày kết thúc không hợp lệ.") from None
+                try:
+                    dl, raw_mau = phan_tich(((t["ten"], f.read_bytes()) for f, t in zip(paths, ds)), chon,
+                                            tu=tu, den=den, loai=loai)
                 except CanChonSheet as exc:
                     return 200, {"chon_sheet": {"tep": exc.tep, "ds": exc.ds}}
                 (p / "mau.bin").write_bytes(raw_mau)

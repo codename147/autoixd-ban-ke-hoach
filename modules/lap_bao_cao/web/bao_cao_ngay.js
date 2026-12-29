@@ -2,7 +2,7 @@
 
 (() => {
   const el = id => document.getElementById('bcn-' + id);
-  const haiTab = [el('tab-mau'), el('tab-ngay'), el('tab-thang')];
+  const haiTab = [el('tab-mau'), el('tab-ngay'), el('tab-thang'), el('tab-nam')];
   function chuyenTab(i, focus = false) {
     haiTab.forEach((nut, j) => {
       nut.setAttribute('aria-selected', i === j);
@@ -17,7 +17,7 @@
   haiTab.forEach((nut, i) => {
     nut.addEventListener('click', () => chuyenTab(i));
     nut.addEventListener('keydown', e => {
-      const j = { ArrowLeft: (i + 2) % 3, ArrowRight: (i + 1) % 3, Home: 0, End: 2 }[e.key];
+      const j = { ArrowLeft: (i + 3) % 4, ArrowRight: (i + 1) % 4, Home: 0, End: 3 }[e.key];
       if (j === undefined) return;
       e.preventDefault();
       chuyenTab(j, true);

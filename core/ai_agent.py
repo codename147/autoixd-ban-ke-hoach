@@ -24,9 +24,9 @@ LENH_DS_MODEL = {"agy": ("agy", "models")}
 DONG_MODEL = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99})(?:\t|\s{2,}|$)")
 AGENTS = {
     "claude": ("Claude Code", ("claude", "-p", "--output-format", "stream-json", "--verbose", "--model", "{model}")),
-    "codex": ("Codex", ("codex", "exec", "-m", "{model}", "-c", "windows.sandbox=unelevated",
+    "codex": ("ChatGPT (Codex)", ("codex", "exec", "-m", "{model}", "-c", "windows.sandbox=unelevated",
                         "--sandbox", "read-only", "--skip-git-repo-check", "-")),
-    "agy": ("agy", ("agy", "-p", "Doc PROMPT.md trong thu muc hien tai va lam dung theo do.",
+    "agy": ("Gemini CLI / Antigravity", ("agy", "-p", "Doc PROMPT.md trong thu muc hien tai va lam dung theo do.",
                     "--model", "{model}", "--print-timeout", "{thoi_han}s")),
 }
 MAC_DINH = {"bat": False, "model": "", "thoi_han_bang": 600, "thoi_han_ban_ve": 1800}

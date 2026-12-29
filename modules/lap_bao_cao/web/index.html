@@ -19,6 +19,7 @@
       <button type="button" role="tab" id="bcn-tab-mau" aria-controls="bcn-trang-mau" aria-selected="true" class="btn compact primary">Theo mẫu có sẵn</button>
       <button type="button" role="tab" id="bcn-tab-ngay" aria-controls="bcn-trang-ngay" aria-selected="false" tabindex="-1" class="btn compact ghost">Báo cáo ngày</button>
       <button type="button" role="tab" id="bcn-tab-thang" aria-controls="bcn-trang-thang" aria-selected="false" tabindex="-1" class="btn compact ghost">Báo cáo tháng</button>
+      <button type="button" role="tab" id="bcn-tab-nam" aria-controls="bcn-trang-nam" aria-selected="false" tabindex="-1" class="btn compact ghost">Báo cáo năm</button>
     </div>
     <div id="bcn-trang-mau" role="tabpanel" aria-labelledby="bcn-tab-mau">
     <header class="lbc-head">
@@ -94,8 +95,8 @@
               <select class="input" id="lbc-agent-select">
                 <option value="">Tự động chọn agent mặc định</option>
                 <option value="claude">Claude Code</option>
-                <option value="codex">Codex</option>
-                <option value="agy">Antigravity (AGY)</option>
+                <option value="codex">ChatGPT (Codex)</option>
+                <option value="agy">Gemini CLI / Antigravity</option>
               </select>
             </label>
             <p class="lbc-muted" id="lbc-agent-status" role="status"></p>
@@ -207,10 +208,13 @@
       <section class="panel m-the">
         <h2>1. Báo cáo đã có</h2>
         <div class="m-hang">
+          <label>Ngày bắt đầu kỳ<input class="input" id="bct-tu" type="date"></label>
+          <label>Ngày kết thúc kỳ<input class="input" id="bct-den" type="date"></label>
+          <p id="bct-ky-chon" class="m-mo" role="status"></p>
           <label class="bcn-rong">Chọn báo cáo tháng trước và các báo cáo ngày trong kỳ
             <input class="input bcn-rong" id="bct-tep" type="file" accept=".xlsx,.zip" multiple>
           </label>
-          <p id="bct-tinh-trang" class="m-mo bcn-rong" role="status">Chọn một báo cáo tháng trước (làm mẫu) cùng các báo cáo ngày XLSX hoặc ZIP. Kỳ tính từ ngày 26 đến ngày 25.</p>
+          <p id="bct-tinh-trang" class="m-mo bcn-rong" role="status">Chọn một báo cáo tháng trước (làm mẫu) cùng các báo cáo ngày XLSX hoặc ZIP.</p>
         </div>
       </section>
       <section class="panel m-the" id="bct-ket-qua" hidden>
@@ -225,6 +229,8 @@
         <p id="bct-xuat-trang-thai" class="m-mo" role="status"></p>
       </section>
     </section>
+    <!-- Báo cáo năm: bao_cao_thang.js dựng từ khung Báo cáo tháng -->
+    <section id="bcn-trang-nam" role="tabpanel" aria-labelledby="bcn-tab-nam" hidden></section>
     <noscript>Bật JavaScript để sử dụng module Lập báo cáo.</noscript>
   </main>
 

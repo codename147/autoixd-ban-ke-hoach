@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dữ liệu giá vật tư · AutoIXD</title>
+  <link rel="stylesheet" href="/giao_dien.css">
+  <link rel="stylesheet" href="du_lieu_gia.css">
+  <script defer src="du_lieu_gia.js"></script>
+</head>
+<body>
+<main class="shd">
+  <h1>Dữ liệu giá vật tư</h1>
+  <p class="mo">Tra giá đã thu thập từ báo giá, đơn đặt hàng, hợp đồng, hoá đơn. Giá trong bảng là trước VAT.</p>
+
+  <section class="panel the" style="margin-top:14px">
+    <div class="hang">
+      <div><h2>Tệp dữ liệu</h2><p class="mo" id="tep">Chưa chọn tệp dữ liệu (CSV hoặc Excel).</p></div>
+      <div class="hang">
+        <button type="button" class="btn ghost compact" id="mo-tep" disabled>Mở tệp</button>
+        <button type="button" class="btn ghost compact" id="doc-lai" disabled>Đọc lại</button>
+        <button type="button" class="btn ghost compact" id="chon-tep">Chọn tệp…</button>
+        <button type="button" class="btn compact primary" id="them" disabled>Thêm dữ liệu…</button>
+      </div>
+    </div>
+    <div class="tep" id="bao" role="status" hidden></div>
+  </section>
+
+  <section class="panel the">
+    <div class="loc">
+      <label>Tìm mặt hàng, quy cách, nhà cung cấp <input class="input" type="search" id="tim" placeholder="Ví dụ: thép d14"></label>
+      <label>Loại giá <select class="input" id="loai"><option value="">Tất cả</option></select></label>
+      <label>Từ ngày <input class="input" type="date" id="tu"></label>
+      <label>Đến ngày <input class="input" type="date" id="den"></label>
+      <label class="chon"><input type="checkbox" id="chac"> Chỉ dòng đọc chắc</label>
+    </div>
+  </section>
+
+  <section class="panel the" aria-labelledby="t-tong">
+    <div class="hang"><h2 id="t-tong">Tổng hợp theo mặt hàng</h2><div class="hang" id="dem"></div></div>
+    <div class="cuon"><table>
+      <thead><tr><th>Mặt hàng</th><th>Quy cách</th><th>ĐVT</th><th class="so">Giá thấp (đ)</th><th class="so">Giá cao (đ)</th><th class="so">Mới nhất (đ)</th><th class="so">Số lần</th><th>Nhà cung cấp</th><th class="so">Chênh</th></tr></thead>
+      <tbody id="tong-hop"></tbody>
+    </table></div>
+    <p class="mo">Chênh = (giá cao / giá thấp − 1). Không tính dòng nhân công/máy, dự toán, trùng, không rõ VAT, không kiểm được đơn giá, bên bán là tổng thầu hoặc ghi nhầm là công ty mình.</p>
+  </section>
+
+  <section class="panel the" aria-labelledby="t-ct">
+    <div class="hang"><h2 id="t-ct">Chi tiết</h2><button type="button" class="btn primary" id="xuat" disabled>Xuất Excel</button></div>
+    <div class="cuon"><table>
+      <thead><tr><th>Ngày</th><th>Nhà cung cấp</th><th>Mặt hàng</th><th>Quy cách</th><th>ĐVT</th><th class="so">Đơn giá trước VAT (đ)</th><th>Loại giá</th><th>Đọc từ</th><th>Nguồn</th></tr></thead>
+      <tbody id="chi-tiet"></tbody>
+    </table></div>
+    <div class="chan"><span class="mo" id="dang-hien" role="status"></span></div>
+  </section>
+</main>
+</body>
+</html>
