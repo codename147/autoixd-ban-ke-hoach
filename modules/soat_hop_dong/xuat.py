@@ -14,6 +14,13 @@ def _chu(doan) -> str:
 
 
 def bang(loai: str, ket_qua: dict) -> tuple[str, list[str], list[list]]:
+    try:  # ket_qua do trình duyệt gửi lên
+        return _bang(loai, ket_qua)
+    except (TypeError, AttributeError, LookupError) as exc:
+        raise ValueError("Dữ liệu xuất sai dạng.") from exc
+
+
+def _bang(loai: str, ket_qua: dict) -> tuple[str, list[str], list[list]]:
     if loai == "dk":
         return "Bảng rủi ro", _DK, [
             [r.get("muc"), r.get("dieu_khoan"), r.get("so_dieu"), r.get("tep"), r.get("trang"),
@@ -61,7 +68,7 @@ def xuat_xlsx(loai: str, ket_qua: dict) -> bytes:
     if loai == "dg":
         for cot in ("D", "F"):
             for o in ws[cot][1:]:
-                o.number_format = "#,##0"
+                o.number_format = "#,##0.00" if isinstance(o.value, float) else "#,##0"
     ws.freeze_panes = "A2"
     ra = io.BytesIO()
     wb.save(ra)

@@ -10,7 +10,8 @@ from .chung import bo_dau, doc_ngay, doc_so, nfc
 from .doc_tep import toan_van
 
 _DVT = ("kg|tấn|cái|bộ|cây|md|m2|m3|m²|m³|mét|m|tấm|lít|viên|bao|cuộn|chiếc|thanh|hộp|thùng|đôi|cặp|tờ|gối|đoạn|ống")
-_SO = r"\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
+# không được cắt giữa một dãy chữ số ("15000" không phải "150" + "00")
+_SO = r"(?<!\d)(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)(?!\d)"
 # dòng bảng trong PDF/OCR: [stt] tên đvt số [số ...]
 _DONG = re.compile(rf"^\s*[|\[]?\s*(?:\d{{1,3}}\s*[|.\])]?\s+)?(?P<ten>.*?[^\W\d].*?)[\s|]+(?P<dvt>{_DVT})[\s|]+"
                    rf"(?P<so>(?:(?:{_SO})[\s|đ]*){{1,6}})$", re.I)
@@ -40,7 +41,19 @@ def _cot(o) -> str | None:
     return None
 
 
-def _dong_bang(bang: dict) -> list[dict]:
+def _nhan_khop(sl: Decimal, gia: Decimal, tt: Decimal) -> bool:
+    return abs(sl * gia - tt) <= max(Decimal(5), tt / 1000)
+
+
+def _sl_thap_phan(chu, sl, gia, tt):
+    """Khối lượng "1,250" là 1,25 nếu chỉ cách đọc đó mới khớp thành tiền."""
+    if (isinstance(chu, str) and re.fullmatch(r"\s*\d{1,3},\d{3}\s*", chu) and None not in (sl, gia, tt)
+            and not _nhan_khop(sl, gia, tt) and _nhan_khop(sl / 1000, gia, tt)):
+        return Decimal(chu.strip().replace(",", "."))
+    return sl
+
+
+def _dong_bang(bang: dict, loi: list) -> list[dict]:
     cot, ra = {}, []
     for hang in bang["hang"]:
         tim = {}
@@ -57,10 +70,12 @@ def _dong_bang(bang: dict) -> list[dict]:
         gia = doc_so(lay("gia"))
         ten = nfc(lay("ten") or "").strip()
         ma = nfc(lay("ma") or "").strip()
+        if gia is None and (ten or ma) and str(lay("gia") or "").strip():
+            loi.append(ten or ma)
         if gia is None or gia <= 0 or not (ten or ma):
             continue
         ra.append({"ma": ma, "ten": ten, "dvt": nfc(lay("dvt") or "").strip(), "gia": gia,
-                   "sl": doc_so(lay("sl")), "tt": doc_so(lay("tt")), "trang": bang["trang"], "chac": True})
+                   "sl": _sl_thap_phan(lay("sl"), doc_so(lay("sl")), gia, doc_so(lay("tt"))), "tt": doc_so(lay("tt")), "trang": bang["trang"], "chac": True})
     return ra
 
 
@@ -69,12 +84,14 @@ def _dong_chu(dong: str, trang, ocr: bool) -> dict | None:
     m = _DONG.match(dong) or _KHONG_DVT.match(dong)
     if not m:
         return None
-    so = [doc_so(x) for x in re.findall(_SO, m.group("so"))]
+    chu_so = re.findall(_SO, m.group("so"))
+    so = [doc_so(x) for x in chu_so]
     sl = gia = tt = None
     khop = False
     for i in reversed(range(len(so) - 2)):  # SL x đơn giá = thành tiền nằm ở cuối dòng
         a, b, c = so[i:i + 3]
-        if None not in (a, b, c) and a > 0 and b > 0 and abs(a * b - c) <= max(Decimal(5), c / 1000):
+        a = _sl_thap_phan(chu_so[i], a, b, c)
+        if None not in (a, b, c) and a > 0 and b > 0 and _nhan_khop(a, b, c):
             sl, gia, tt, khop = a, b, c, True
             break
     if not khop:
@@ -93,14 +110,16 @@ def _dong_chu(dong: str, trang, ocr: bool) -> dict | None:
     mm = re.match(r"([A-Z]{1,5}[-_.]\d[\w.\-]*)[\s|]+(.*)", ten)
     if mm:
         ma, ten = mm.groups()
-    # chữ OCR chỉ tin khi phép nhân khớp
+    # đủ 3 số mà không nhân khớp thì không chắc; chữ OCR chỉ tin khi phép nhân khớp
     return {"ma": ma, "ten": ten, "dvt": m.groupdict().get("dvt") or "", "gia": gia, "sl": sl, "tt": tt, "trang": trang,
-            "chac": khop or not ocr}
+            "chac": khop or (not ocr and len(so) < 3)}
 
 
-def doc_dong_gia(tep: dict) -> list[dict]:
+def doc_dong_gia(tep: dict, loi: list | None = None) -> list[dict]:
+    """loi: nhận tên các dòng bảng có ô giá mà không đọc được."""
+    loi = [] if loi is None else loi
     if tep["bang"]:
-        ra = [r for b in tep["bang"] for r in _dong_bang(b)]
+        ra = [r for b in tep["bang"] for r in _dong_bang(b, loi)]
         if ra:
             return ra
     return [r for t in tep["trang"] for d in t["dong"] if (r := _dong_chu(d, t["so"], t["ocr"]))]
@@ -110,39 +129,61 @@ def thong_tin(tep: dict) -> dict:
     """Ngày, thời hạn, VAT đọc từ tệp; người dùng sửa được trên giao diện."""
     van = toan_van(tep)
     thap = van.lower()
-    hl = re.search(r"hiệu lực\s+(?:kể\s+)?từ\s+(?:ngày\s+)?[^\n]{0,30}", thap)
+    # câu "Căn cứ ... hiệu lực từ" nói về văn bản khác
+    cua_tep = "\n".join(d for d in thap.splitlines() if not re.match(r"\W*căn cứ", d))
+    hl = {d for m in re.finditer(r"hiệu lực\s+(?:kể\s+)?từ\s+(?:ngày\s+)?[^\n]{0,30}", cua_tep) if (d := doc_ngay(m.group(0)))}
     rieng = "\n".join(d for d in van.splitlines() if not re.search(r"(?i)căn cứ|luật|nghị định|cấp ngày|ủy quyền|uỷ quyền|giấy", d))
     hn = re.search(r"hôm nay[^\n]{0,40}", thap)
-    ngay = (doc_ngay(hl.group(0)) if hl else None) or (doc_ngay(hn.group(0)) if hn else None) or doc_ngay(rieng)
+    if len(hl) > 1:  # nhiều ngày hiệu lực khác nhau: để người dùng nhập
+        ngay = None
+    else:
+        ngay = next(iter(hl), None) or (doc_ngay(hn.group(0)) if hn else None) or doc_ngay(rieng)
     het = None
-    m = re.search(r"(?:hiệu lực|có giá trị)[^\n]{0,40}?đến\s+(?:hết\s+)?([^\n]{0,40})", thap)
+    m = re.search(r"(?:hiệu lực|có giá trị)[^\n]{0,40}?đến\s+(?:hết\s+)?([^\n]{0,40})", cua_tep)
     if m:
         het = doc_ngay(m.group(1))
     else:
-        m = re.search(r"(?:hiệu lực|có giá trị)[^\n]{0,30}?(?:trong\s+(?:vòng\s+)?)(\d{1,3})\s*(?:\([^)]*\)\s*)?ngày", thap)
+        m = re.search(r"(?:hiệu lực|có giá trị)[^\n]{0,30}?(?:trong\s+(?:vòng\s+)?)(\d{1,3})\s*(?:\([^)]*\)\s*)?ngày", cua_tep)
         if m and ngay:
             het = ngay + timedelta(days=int(m.group(1)))
     if ngay and ngay == het:  # ngày duy nhất là ngày hết hạn: để người dùng nhập ngày hiệu lực
         ngay = None
-    gom = any(not re.search(r"(?:chưa|không)\s+(?:được\s+)?$", thap[:x.start()])
-              for x in re.finditer(r"(?:đã\s+)?(?:bao\s+)gồm\s+(?:cả\s+)?(?:thuế\s+)?(?:vat|gtgt|giá trị gia tăng)|"
-                                   r"đã\s+gồm\s+(?:thuế\s+)?(?:vat|gtgt|giá trị gia tăng)", thap))
+    thue = r"(?:thuế\s+)?(?:vat|gtgt|giá trị gia tăng)"
+    chua = re.search(r"(?:chưa|không)\s+(?:được\s+)?(?:bao\s+)?gồm\s+(?:cả\s+)?" + thue, thap)
+    da = [thap[:x.start()].rsplit("\n", 1)[-1]  # phần dòng đứng trước ý "đã gồm"
+          for x in re.finditer(r"(?:đã\s+)?(?:bao\s+)gồm\s+(?:cả\s+)?(?:thuế\s+)?(?:vat|gtgt|giá trị gia tăng)|"
+                                   r"đã\s+gồm\s+(?:thuế\s+)?(?:vat|gtgt|giá trị gia tăng)", thap)
+          if not re.search(r"(?:chưa|không)\s+(?:được\s+)?$", thap[:x.start()])]
+    # "đã gồm" chỉ ở dòng tổng thì không nói gì về đơn giá
+    cua_don_gia = any("đơn giá" in d or not re.search(r"\b(?:tổng|cộng)\b", d) for d in da)
+    gom = cua_don_gia and not chua
+    mo_ho = bool(da) and not gom
     m = re.search(r"(?:vat|gtgt|giá trị gia tăng)[^\n%\d]{0,20}(\d{1,2})\s*%", thap)
     cong_them = False
     if gom:
         for d in thap.splitlines():
             if re.search(r"^\W*(?:cộng\s+)?(?:tiền\s+)?thuế\s+(?:suất\s+)?(?:vat|gtgt)", d):
+                d = re.sub(r"\d{1,2}/\d{1,2}/\d{2,4}|\d+/(?:19|20)\d\d|(?:năm|tháng)\s+\d+", " ", d)  # ngày, số văn bản
                 if any((v := doc_so(x)) and v >= 1000 for x in re.findall(_SO, d)):
                     cong_them = True
     return {"ngay_hieu_luc": ngay.isoformat() if ngay else "", "ngay_het": het.isoformat() if het else "",
-            "vat_gom": gom, "vat_suat": m.group(1) if m else "", "vat_cong_them": cong_them}
+            "vat_gom": gom, "vat_suat": m.group(1) if m else "", "vat_cong_them": cong_them,
+            "vat_mo_ho": mo_ho}
 
 
 def _truoc_vat(gia: Decimal, meta: dict) -> Decimal:
     suat = doc_so(meta.get("vat_suat"))
-    if meta.get("vat_gom") and suat and not meta.get("vat_cong_them"):
-        gia = gia / (1 + suat / 100)
-    return gia.quantize(Decimal(1), ROUND_HALF_UP)
+    if meta.get("vat_gom") and str(meta.get("vat_suat") or "").strip():
+        if suat is None or not 0 <= suat < 100:
+            raise ValueError("Thuế suất VAT phải từ 0 đến dưới 100%.")
+        if not meta.get("vat_cong_them"):
+            gia = gia / (1 + suat / 100)
+    # giá nhỏ (bảng ghi nghìn, triệu đồng) giữ 2 chữ số lẻ
+    return gia.quantize(Decimal(1) if gia >= 1000 else Decimal("0.01"), ROUND_HALF_UP)
+
+
+def _ra_so(v: Decimal):
+    return int(v) if v == v.to_integral_value() else float(v)
 
 
 def _khoa(r: dict) -> list[str]:
@@ -152,19 +193,42 @@ def _khoa(r: dict) -> list[str]:
     return [k for k in (("m:" + bo_dau(r["ma"])) if r["ma"] else "", "t:" + ten if ten else "") if k]
 
 
+def _tim_gia(bang: dict[str, list], r: dict):
+    """Bản ghi hiệu lực mới nhất trong mọi khoá của dòng; cùng ngày thì ưu tiên khoá mã."""
+    ma = bo_dau(r["ma"])
+    ung = [(x[2], k.startswith("m:"), i, x) for k in _khoa(r) for i, x in enumerate(bang.get(k, []))]
+    if any(u[1] for u in ung):  # đã khớp mã thì bỏ dòng mã khác chỉ trùng tên
+        ung = [u for u in ung if not u[3][0]["ma"] or bo_dau(u[3][0]["ma"]) == ma]
+    return max(ung, key=lambda u: u[:3])[3] if ung else None
+
+
 def _tk(chuoi: str) -> set[str]:
     ra = set()
-    for m in re.finditer(r"(?:tài khoản|stk)[^\n\d]{0,40}(\d[\d .]{5,22}\d)", chuoi, re.I):
+    for m in re.finditer(r"(?:tài khoản|stk|\btk\b)[^\n\d]{0,40}(\d[\d .]{5,22}\d)", chuoi, re.I):
         ra.add(re.sub(r"\D", "", m.group(1)))
     return ra
+
+
+def _bo_khoi_ben_mua(van: str) -> str:
+    """Bỏ khối thông tin bên mua: từ dòng "BÊN A/BÊN MUA:" đến đầu khối bên bán hoặc "Điều"."""
+    ra, mua = [], False
+    for d in van.splitlines():
+        thap = d.lower()
+        m = re.match(r"\W*(?:\d+\W+)?(?:đại diện\s+)?bên\s+(a|b|mua|bán)\b\s*(\([^)]*\))?\s*(?:[:\-–]|$)", thap)
+        if m:
+            vai = m.group(2) or ""
+            mua = "bán" not in vai and ("mua" in vai or m.group(1) in ("a", "mua"))
+        elif re.match(r"\s*điều\s+\d", thap):
+            mua = False
+        if not mua:
+            ra.append(d)
+    return "\n".join(ra)
 
 
 def kiem_tai_khoan(hop_dong: list[dict], chung_tu: list[dict]) -> list[dict]:
     hd = set()
     for t in hop_dong:
-        van = toan_van(t)
-        m = re.search(r"bên\s+(?:b\b|bán)", van, re.I)
-        hd |= (_tk(van[m.start():]) if m else set()) or _tk(van)
+        hd |= _tk(_bo_khoi_ben_mua(toan_van(t)))
     if not hd:
         ly_do = "không đọc được số tài khoản trong hợp đồng" if hop_dong else "chưa nạp hợp đồng ở tab Soát điều khoản"
         return [{"muc": "Vừa", "tep": "", "noi_dung": f"Chưa kiểm tài khoản thụ hưởng: {ly_do}."}]
@@ -173,6 +237,9 @@ def kiem_tai_khoan(hop_dong: list[dict], chung_tu: list[dict]) -> list[dict]:
         van = toan_van(t)
         if "đề nghị" not in van.lower() and "thụ hưởng" not in van.lower():
             continue
+        if not _tk(van) and ("đề nghị thanh toán" in van.lower() or "thụ hưởng" in van.lower()):
+            ra.append({"muc": "Vừa", "tep": t["ten"],
+                       "noi_dung": "Chưa kiểm được tài khoản thụ hưởng: không đọc được số tài khoản trong đề nghị."})
         for tk in sorted(_tk(van) - hd):
             ra.append({"muc": "Nặng", "tep": t["ten"],
                        "noi_dung": f"Tài khoản thụ hưởng {tk} khác tài khoản trong hợp đồng ({', '.join(sorted(hd))})."})
@@ -181,6 +248,9 @@ def kiem_tai_khoan(hop_dong: list[dict], chung_tu: list[dict]) -> list[dict]:
 
 def _kiem_vat(meta: dict, ten: str) -> list[dict]:
     ra = []
+    if meta.get("vat_mo_ho") and not meta.get("vat_gom"):
+        ra.append({"muc": "Vừa", "tep": ten, "noi_dung": "Vừa ghi chưa gồm vừa ghi đã gồm VAT (hoặc chỉ dòng tổng ghi đã "
+                   "gồm): đang coi đơn giá chưa gồm VAT, kiểm lại và tick nếu đơn giá đã gồm."})
     if meta.get("vat_gom") and not doc_so(meta.get("vat_suat")):
         ra.append({"muc": "Vừa", "tep": ten, "noi_dung": "Ghi đã gồm VAT nhưng không rõ thuế suất: chưa quy về trước VAT."})
     if meta.get("vat_gom") and meta.get("vat_cong_them"):
@@ -199,7 +269,7 @@ def soat(goc: list[dict], chung_tu: list[dict], ngay_chot: str, nguong="0", nguo
         raise ValueError("Ngưỡng lệch phải là số không âm.")
     tai_lieu: list[dict] = []
     canh_bao = []
-    gia_goc: dict[str, tuple] = {}
+    gia_goc: dict[str, list] = {}
     chua_hieu_luc: dict[str, str] = {}
     xep = []
     for g in goc:
@@ -209,7 +279,10 @@ def soat(goc: list[dict], chung_tu: list[dict], ngay_chot: str, nguong="0", nguo
         xep.append((ngay, g))
     for ngay, g in sorted(xep, key=lambda x: x[0]):
         ten = g["tep"]["ten"]
-        dong = doc_dong_gia(g["tep"])
+        loi = []
+        dong = doc_dong_gia(g["tep"], loi)
+        if loi:
+            tai_lieu.append({"muc": "Vừa", "tep": ten, "noi_dung": f"{len(loi)} dòng không đọc được giá."})
         if not dong:
             tai_lieu.append({"muc": "Vừa", "tep": ten, "noi_dung": "Không đọc được dòng đơn giá nào."})
         tai_lieu += _kiem_vat(g["meta"], ten)
@@ -223,7 +296,7 @@ def soat(goc: list[dict], chung_tu: list[dict], ngay_chot: str, nguong="0", nguo
                 continue
             for k in _khoa(r):
                 if ngay <= chot:
-                    gia_goc[k] = (r, g, ngay)
+                    gia_goc.setdefault(k, []).append((r, g, ngay))
                 else:
                     chua_hieu_luc[k] = ten
     dong_ra = []
@@ -233,25 +306,28 @@ def soat(goc: list[dict], chung_tu: list[dict], ngay_chot: str, nguong="0", nguo
         meta, ten_ct = c["meta"], c["tep"]["ten"]
         ngay_ct = doc_ngay(meta.get("ngay_hieu_luc") or "")
         tai_lieu += _kiem_vat(meta, ten_ct)
-        dong = doc_dong_gia(c["tep"])
+        loi = []
+        dong = doc_dong_gia(c["tep"], loi)
+        if loi:
+            tai_lieu.append({"muc": "Vừa", "tep": ten_ct, "noi_dung": f"{len(loi)} dòng không đọc được giá."})
         if not dong:
             tai_lieu.append({"muc": "Vừa", "tep": ten_ct, "noi_dung": "Không đọc được dòng đơn giá nào."})
         het_han = set()
         for r in dong:
             khoa = _khoa(r)
-            k = next((k for k in khoa if k in gia_goc), None)
+            chon, ma = _tim_gia(gia_goc, r), bo_dau(r["ma"])
             gia_ct = _truoc_vat(r["gia"], meta)
             co, lech, g_goc, theo, dvt_goc = [], None, None, "", ""
             if not r["chac"]:
                 co.append("Chưa đọc chắc")
-            elif r["sl"] and r["tt"] and abs(r["sl"] * r["gia"] - r["tt"]) > max(Decimal(5), r["tt"] / 1000):
+            elif r["sl"] and r["tt"] and not _nhan_khop(r["sl"], r["gia"], r["tt"]):
                 co.append("Thành tiền sai")
-            if k is None:
+            if chon is None:
                 co.append("Mã không có trong HĐ")
                 cho = next((chua_hieu_luc[x] for x in khoa if x in chua_hieu_luc), "")
                 theo = f"{cho} chưa hiệu lực" if cho else ""
             else:
-                rg, g, ngay = gia_goc[k]
+                rg, g, ngay = chon
                 g_goc, dvt_goc = _truoc_vat(rg["gia"], g["meta"]), rg["dvt"]
                 theo = g["tep"]["ten"] + (f", tr. {rg['trang']}" if rg["trang"] else "")
                 cho = next((chua_hieu_luc[x] for x in khoa if x in chua_hieu_luc), "")
@@ -263,20 +339,23 @@ def soat(goc: list[dict], chung_tu: list[dict], ngay_chot: str, nguong="0", nguo
                     co.append("Báo giá hết hạn")
                 if chuan_dvt(r["dvt"]) and chuan_dvt(dvt_goc) and chuan_dvt(r["dvt"]) != chuan_dvt(dvt_goc):
                     co.append("Đổi đơn vị")
+                elif r["chac"] and not g_goc:
+                    co.append("Không so được")
                 elif r["chac"]:
                     lech = (gia_ct - g_goc) * 100 / g_goc
                     co.append("Lệch giá" if abs(lech) > nguong else "Khớp")
-            cu = next((truoc[x] for x in khoa if x in truoc), None)
+            cu = max((v for x in khoa if (v := truoc.get(x)) and not (ma and v[3] and v[3] != ma)),
+                     key=lambda v: v[4], default=None)
             if cu and r["chac"] and cu[2] == chuan_dvt(r["dvt"]) and cu[1] != ten_ct and cu[0] != gia_ct:
                 co.append("Giá khác đợt trước")
-                theo = (theo + " · " if theo else "") + f"đợt trước {cu[1]}: {int(cu[0]):,}".replace(",", ".")
+                theo = (theo + " · " if theo else "") + f"đợt trước {cu[1]}: " + f"{_ra_so(cu[0]):,}".translate(str.maketrans(",.", ".,"))
             if r["chac"]:
                 for x in khoa:
-                    truoc[x] = (gia_ct, ten_ct, chuan_dvt(r["dvt"]))
+                    truoc[x] = (gia_ct, ten_ct, chuan_dvt(r["dvt"]), ma, len(dong_ra))
             dong_ra.append({
                 "ma": r["ma"], "ten": r["ten"], "dvt": r["dvt"],
                 "dvt_goc": dvt_goc if "Đổi đơn vị" in co else "",
-                "gia_goc": None if g_goc is None else int(g_goc), "theo": theo, "gia_ct": int(gia_ct),
+                "gia_goc": None if g_goc is None else _ra_so(g_goc), "theo": theo, "gia_ct": _ra_so(gia_ct),
                 "lech": None if lech is None else float(round(lech, 2)), "co": co,
                 "tep": ten_ct, "trang": r["trang"],
             })

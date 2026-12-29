@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import difflib
 import re
+from decimal import Decimal
 
 from .chung import bo_dau, nfc
 
 _DIEU = re.compile(r"^\s*(?:điều|đIều|ĐIỀU)\s+(\d{1,2})\b\s*[.:\-–]?\s*(.*)$", re.I)
 _KHOAN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s*[.):\-–]?\s+(\D.*)$")
-_SO_DV = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:\([^)\d]{0,30}\))?\s*(%|ngày|tháng|giờ)", re.I)
+_SO_DV = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:\([^)\d]{0,30}\))?\s*(%|ngày\s+làm\s+việc|ngày|tháng|giờ|năm(?!\s*\d))", re.I)
+_CHU_SO = re.compile(r"\b(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|trăm)\s+(?:ngày|tháng|năm|giờ|phần trăm)\b", re.I)
+_THOI_GIAN = {"ngày", "ngày làm việc", "tháng", "giờ"}
+_GAN = {"ngày": "ngày làm việc", "ngày làm việc": "ngày"}  # cùng số nhưng khác nghĩa
 # "ngày 05 tháng 03 năm 2026" là mốc ngày, không phải thời hạn
 _MOC_NGAY = re.compile(r"ngày\s+\d{1,2}\s+tháng\s+\d{1,2}(\s+năm\s+\d{4})?|\d{1,2}/\d{1,2}/\d{2,4}", re.I)
 MUC = {"nang": "Nặng", "vua": "Vừa", "nhe": "Nhẹ"}
@@ -49,12 +53,14 @@ def tach_dieu_khoan(tep: dict) -> list[dict]:
 def con_so(chuoi: str) -> dict[str, list[str]]:
     ra: dict[str, list[str]] = {}
     for so, dv in _SO_DV.findall(_MOC_NGAY.sub(" ", nfc(chuoi))):
-        v = so.replace(",", ".")
+        v, dv = so.replace(",", "."), " ".join(dv.lower().split())
+        if dv == "năm":
+            v, dv = format(Decimal(v) * 12, "f"), "tháng"
         if "." in v:
             v = v.rstrip("0").rstrip(".")
         v = v.lstrip("0") or "0"
         v = "0" + v if v.startswith(".") else v
-        ds = ra.setdefault(dv.lower(), [])
+        ds = ra.setdefault(dv, [])
         if v not in ds:
             ds.append(v)
     return ra
@@ -73,7 +79,8 @@ def _diem(quy_tac: dict, doan: dict) -> float:
     if quy_tac.get("so_hieu") and doan["so"] == str(quy_tac["so_hieu"]):
         diem += 1
     # đoạn có con số cùng đơn vị với chuẩn đáng tin hơn đoạn chỉ nhắc từ khoá
-    if set(con_so(quy_tac.get("gia_tri_chuan", ""))) & set(con_so(doan["noi_dung"])):
+    don_vi = lambda s: {d.replace(" làm việc", "") for d in con_so(s)}
+    if don_vi(quy_tac.get("gia_tri_chuan", "")) & don_vi(doan["noi_dung"]):
         diem += 1.5
     return diem
 
@@ -95,8 +102,7 @@ def danh_dau(mau: str, hd: str) -> tuple[list, list]:
 def _danh_dau_so(chuoi: str, lech: set[tuple[str, str]]) -> list:
     ra, cuoi = [], 0
     for m in _SO_DV.finditer(chuoi):
-        dv = m.group(2).lower()
-        if any((dv, v) in lech for v in con_so(m.group(0)).get(dv, [])):
+        if any((dv, v) in lech for dv, ds in con_so(m.group(0)).items() for v in ds):
             ra += [[chuoi[cuoi:m.start()], False], [m.group(0), True]]
             cuoi = m.end()
     ra.append([chuoi[cuoi:], False])
@@ -154,19 +160,31 @@ def soat(cac_tep: list[dict], quy_tac: dict) -> list[dict]:
         lien_quan = [c for c in re.split(r"(?<=[.;])\s+", doan["noi_dung"]) if any(_co_tu(t, bo_dau(c)) for t in qt["tu_khoa"])]
         so_chuan, so_hd_ = con_so(chuan), con_so(" ".join(lien_quan))
         lech_hd, lech_mau, cau = set(), set(), []
+        kiem_tay = False
+        don = lambda dv: dv if dv == "%" else " " + dv
         for dv, ds in so_chuan.items():
-            co = so_hd_.get(dv)
-            if not co:
+            dv_hd, co = dv, so_hd_.get(dv)
+            if not co and _GAN.get(dv) in so_hd_:
+                dv_hd = _GAN[dv]
+                co, thieu, khac = so_hd_[dv_hd], ds, so_hd_[dv_hd]
+            elif not co:
+                # thời hạn ghi bằng chữ hoặc đơn vị khác: không tự so, nhắc kiểm tay
+                van = " ".join(lien_quan)
+                kiem_tay |= bool(_CHU_SO.search(van) or dv in _THOI_GIAN and _THOI_GIAN & set(so_hd_))
                 continue
-            thieu = [v for v in ds if v not in co]
-            if thieu:
+            else:
+                thieu = [v for v in ds if v not in co]
                 khac = [v for v in co if v not in ds] or co
+            if thieu:
                 lech_mau |= {(dv, v) for v in thieu}
-                lech_hd |= {(dv, v) for v in khac}
-                don = dv if dv == "%" else " " + dv
-                cau.append(f"Đổi {', '.join(v + don for v in khac)} thành {', '.join(v + don for v in thieu)}.")
+                lech_hd |= {(dv_hd, v) for v in khac}
+                cau.append(f"Đổi {', '.join(v + don(dv_hd) for v in khac)} thành {', '.join(v + don(dv) for v in thieu)}.")
         if lech_hd:
             mau, hd = _danh_dau_so(chuan, lech_mau), _danh_dau_so(trich, lech_hd)
+        elif kiem_tay:
+            mau, hd = [[chuan, False]], [[trich, True]]
+            chung = {**chung, "muc": "Vừa",
+                     "de_xuat": "Kiểm tay: thời hạn hoặc tỷ lệ ghi bằng chữ hay đơn vị khác chuẩn."}
         elif cau_mau and difflib.SequenceMatcher(a=bo_dau(cau_mau), b=bo_dau(trich), autojunk=False).ratio() < 0.97:
             mau, hd = danh_dau(cau_mau, trich)
             cau = ["Sửa theo câu mẫu."]

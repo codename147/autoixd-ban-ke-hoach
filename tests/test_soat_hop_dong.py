@@ -20,6 +20,7 @@ sys.path.insert(0, str(GOC))
 
 from app.quan_ly_module import NguCanh
 from modules.soat_hop_dong import dieu_khoan, doc_tep, don_gia, module, xuat
+from modules.soat_hop_dong.chung import doc_so
 from tools import ocr
 
 QT = json.loads(module.QUY_TAC_MAU.read_text(encoding="utf-8"))
@@ -268,6 +269,165 @@ class TestApiVaXuat(unittest.TestCase):
         ws = openpyxl.load_workbook(io.BytesIO(xuat.xuat_xlsx("dg", kq))).active
         self.assertEqual(ws["A2"].data_type, "s")
         self.assertIn(b"&lt;b&gt;", xuat.xuat_html("dg", kq))
+
+
+class TestLoiSoat(unittest.TestCase):
+    """15 lỗi soát độc lập 29/12 (dữ liệu giả)."""
+
+    def van(self, *dong):
+        return don_gia.thong_tin(doc_tep.doc_tep("a.docx", docx(list(dong))))
+
+    def soat(self, goc, ct, chot="2026-07-01", **kw):
+        return don_gia.soat(goc, ct, chot, **kw)
+
+    def ct(self, bang, dong=(), ngay="2026-07-01", **meta):
+        return nguon("don.xlsx", list(dong), bang, ngay_hieu_luc=ngay, **meta)
+
+    def test_01_phu_luc_khong_co_ma(self):
+        hd = nguon("hd.xlsx", [], [hang("VT-01", 100000, ten="Thép D10")], ngay_hieu_luc="2026-03-01")
+        pl = nguon("pl1.xlsx", [], [["", "Thép D10", "kg", 10, 90000, 900000]], ngay_hieu_luc="2026-06-01")
+        d = self.soat([hd, pl], [self.ct([hang("VT-01", 100000, ten="Thép D10")])])["dong"][0]
+        self.assertEqual((d["gia_goc"], d["co"]), (90000, ["Lệch giá"]))
+        # mã khác trùng tên không được đè giá theo mã
+        khac = nguon("pl2.xlsx", [], [hang("VT-02", 50000, ten="Thép D10")], ngay_hieu_luc="2026-06-15")
+        d = self.soat([hd, khac], [self.ct([hang("VT-01", 100000, ten="Thép D10")])])["dong"][0]
+        self.assertEqual((d["gia_goc"], d["co"]), (100000, ["Khớp"]))
+
+    def test_02_vat_mau_thuan(self):
+        meta = self.van("Đơn giá chưa bao gồm thuế VAT 10%.", "Tổng cộng (đã bao gồm VAT 10%): 1.210.000")
+        self.assertFalse(meta["vat_gom"])
+        self.assertFalse(self.van("Đơn giá chưa gồm VAT 10%", "Tổng cộng đã gồm VAT 10%")["vat_gom"])
+        self.assertTrue(self.van("Đơn giá đã bao gồm VAT 8%")["vat_gom"])
+        hd = nguon("hd.xlsx", [], [hang("A", 100000)], ngay_hieu_luc="2026-03-01")
+        kq = self.soat([hd], [self.ct([hang("A", 110000)], ["Đơn giá chưa bao gồm thuế VAT 10%.",
+                                                            "Tổng cộng (đã bao gồm VAT 10%): 1.210.000"])])
+        self.assertEqual(kq["dong"][0]["co"], ["Lệch giá"])
+        self.assertIn("chưa gồm", " ".join(x["noi_dung"] for x in kq["tai_lieu"]))
+
+    def test_03_so_khong_dau_phan_cach(self):
+        r = don_gia._dong_chu("1 Thép D10 kg 10 15000 150000", 1, False)
+        self.assertEqual((r["sl"], r["gia"], r["tt"], r["chac"]), (10, 15000, 150000, True))
+        self.assertFalse(don_gia._dong_chu("1 Thép D10 kg 10 15000 180000", 1, False)["chac"])
+        self.assertTrue(don_gia._dong_chu("1 Thép D10 kg 15000", 1, False)["chac"])
+
+    def test_04_thue_so_lien(self):
+        gom = "Đơn giá đã bao gồm VAT 10%"
+        self.assertTrue(self.van(gom, "Thuế VAT 10% 100000")["vat_cong_them"])
+        self.assertTrue(self.van(gom, "Thuế VAT 10%: 88.000.")["vat_cong_them"])
+        for d in ("Thuế GTGT theo Nghị định 72/2024", "Thuế VAT 10% áp dụng đến 31/12/2026"):
+            self.assertFalse(self.van(gom, d)["vat_cong_them"], d)
+
+    def test_05_so_tk(self):
+        hd = [doc_tep.doc_tep("hd.docx", docx(["BÊN B (bên bán): Số tài khoản: 111222333"]))]
+        for dong in ("Số TK: 555666777", "TK số 444555666"):
+            dn = doc_tep.doc_tep("dn.docx", docx(["Đề nghị thanh toán", dong]))
+            self.assertEqual([x["muc"] for x in don_gia.kiem_tai_khoan(hd, [dn])], ["Nặng"], dong)
+        dn = doc_tep.doc_tep("dn.docx", docx(["Đề nghị thanh toán", "Chuyển tiền mặt"]))
+        self.assertIn("Chưa kiểm được tài khoản", don_gia.kiem_tai_khoan(hd, [dn])[0]["noi_dung"])
+
+    def test_06_tk_ben_mua(self):
+        dn = lambda tk: doc_tep.doc_tep("dn.docx", docx(["Đề nghị thanh toán", f"Số tài khoản: {tk}"]))
+        for dong in (["Hôm nay, chúng tôi gồm Bên A và Bên B thống nhất ký hợp đồng.",
+                      "BÊN A (bên mua): Công ty Mẫu A. Số tài khoản: 999888777",
+                      "BÊN B (bên bán): Công ty Mẫu B. Số tài khoản: 111222333"],
+                     ["Căn cứ nhu cầu của Bên Mua và khả năng của Bên Bán;",
+                      "BÊN MUA: Công ty Mẫu A. Số tài khoản: 999888777",
+                      "BÊN BÁN: Công ty Mẫu B. Số tài khoản: 111222333"],
+                     ["BÊN A: Công ty Mẫu A", "Số tài khoản: 999888777", "BÊN B: Công ty Mẫu B",
+                      "Điều 4. Thanh toán", "Chuyển khoản vào số tài khoản 111222333"]):
+            hd = [doc_tep.doc_tep("hd.docx", docx(dong))]
+            self.assertEqual([x["muc"] for x in don_gia.kiem_tai_khoan(hd, [dn("999888777")])], ["Nặng"], dong)
+            self.assertEqual(don_gia.kiem_tai_khoan(hd, [dn("111222333")]), [], dong)
+
+    def test_07_ngay_phu_luc(self):
+        can_cu = "Căn cứ Hợp đồng số 01 có hiệu lực từ ngày 01/03/2026;"
+        self.assertEqual(self.van("PHỤ LỤC 02", can_cu, "Phụ lục này có hiệu lực từ ngày 01/06/2026.")["ngay_hieu_luc"],
+                         "2026-06-01")
+        self.assertEqual(self.van("Giá cũ hiệu lực từ ngày 01/03/2026.",
+                                  "Giá mới hiệu lực từ ngày 01/06/2026.")["ngay_hieu_luc"], "")
+
+    def test_08_o_gia_dang_chu(self):
+        self.assertEqual([doc_so(x) for x in ("15.000 đ/kg", "15.000,-", "15.000đ/m³")], [15000] * 3)
+        hd = nguon("hd.xlsx", [], [hang("A", 100000), ["B", "Hàng B", "kg", 10, "liên hệ", 0]],
+                   ngay_hieu_luc="2026-03-01")
+        kq = self.soat([hd], [self.ct([hang("A", 100000)])])
+        self.assertIn("1 dòng không đọc được giá", " ".join(x["noi_dung"] for x in kq["tai_lieu"]))
+
+    def test_09_don_vi_thoi_han(self):
+        def dk(ma, cau):
+            qt = {"dieu_khoan": [r for r in QT["dieu_khoan"] if r["ma"] == ma]}
+            return dieu_khoan.soat([doc_tep.doc_tep("hd.docx", docx(["Điều 4. Chung", cau]))], qt)
+        ra = dk("BH01", "Bảo hành 0,5 năm kể từ ngày nghiệm thu.")
+        self.assertIn("6 tháng thành 12 tháng", ra[0]["de_xuat"])
+        self.assertTrue(any(k for _, k in ra[0]["trong_hd"]))
+        self.assertEqual(dk("BH01", "Bảo hành 1 năm kể từ ngày nghiệm thu."), [])
+        ra = dk("TT01", "Thanh toán trong 30 ngày làm việc kể từ ngày nhận đủ hồ sơ hợp lệ.")
+        self.assertIn("ngày làm việc", ra[0]["de_xuat"])
+        ra = dk("TT01", "Thanh toán trong vòng chín mươi ngày kể từ ngày nhận đủ hồ sơ hợp lệ.")
+        self.assertEqual((ra[0]["muc"], "Kiểm tay" in ra[0]["de_xuat"]), ("Vừa", True))
+        self.assertEqual(dk("BH01", "Bảo hành 12 tháng kể từ ngày 05 tháng 3 năm 2026."), [])
+
+    def test_10_scan_khong_ocr(self):
+        pdf = pymupdf.open()
+        trang = pdf.new_page()
+        anh = pymupdf.Pixmap(pymupdf.csGRAY, pymupdf.IRect(0, 0, 30, 30))
+        anh.clear_with(255)
+        trang.insert_image(trang.rect, pixmap=anh, keep_proportion=False)
+        trang.insert_text((50, 100), "Hop dong mua ban vat tu so 01, ben B giao hang trong 7 ngay.")
+        with mock.patch.object(ocr, "tim_tesseract", return_value=None):
+            cb = doc_tep.doc_tep("s.pdf", pdf.tobytes())["canh_bao"]
+        self.assertIn("PDF scan", " ".join(cb))
+
+    def test_11_vat_va_gia_nho(self):
+        ct = self.ct([hang("A", 100000)])
+        for suat in ("-100", "100"):
+            hd = nguon("hd.xlsx", [], [hang("A", 100000)], ngay_hieu_luc="2026-03-01", vat_gom=True, vat_suat=suat)
+            with self.assertRaisesRegex(ValueError, "VAT"):
+                self.soat([hd], [ct])
+        hd = nguon("hd.xlsx", [], [hang("A", 0.4)], ngay_hieu_luc="2026-03-01")
+        d = self.soat([hd], [self.ct([hang("A", 0.44)])])["dong"][0]
+        self.assertEqual((d["gia_goc"], d["gia_ct"], d["co"], d["lech"]), (0.4, 0.44, ["Lệch giá"], 10.0))
+
+    def test_12_khoi_luong_phay(self):
+        r = don_gia._dong_chu("1 Thép D10 tấn 1,250 1.000.000 1.250.000", 1, False)
+        self.assertEqual((str(r["sl"]), r["gia"], r["chac"]), ("1.250", 1000000, True))
+        hd = nguon("hd.xlsx", [], [["A", "Hàng A", "tấn", "1,250", "1.000.000", "1.250.000"]], ngay_hieu_luc="2026-03-01")
+        self.assertEqual(str(don_gia.doc_dong_gia(hd["tep"])[0]["sl"]), "1.250")
+        self.assertEqual(doc_so("100,000"), 100000)
+
+    def test_13_nam_hai_chu_so(self):
+        from modules.soat_hop_dong.chung import doc_ngay
+        self.assertEqual(str(doc_ngay("05/03/26")), "2026-03-05")
+        self.assertEqual(str(doc_ngay("05/03/2026")), "2026-03-05")
+        self.assertIsNone(doc_ngay("khoản 1.2.10"))
+
+
+class TestApiAnToan(TestApiVaXuat):
+    test_luong_api = test_hoi_ai_thu_cong = test_xuat_khong_thanh_cong_thuc = None
+
+    def ma(self, duong, du_lieu):
+        return module.xu_ly(self.ctx, "POST", duong, du_lieu)[0]
+
+    def test_11_api_tra_400(self):
+        g = self.nap("g.xlsx", xlsx(["Hiệu lực từ ngày 01/03/2026"], [hang("A", 100000)]))
+        self.assertEqual(self.ma("/soat-don-gia", {"goc": [{"id": g["id"], "vat_gom": True, "vat_suat": "-100"}],
+                                                   "chung_tu": [{"id": g["id"]}], "ngay_chot": "2026-04-05"}), 400)
+
+    def test_14_xuat_sai_dang(self):
+        for loai, ket in (("dk", {"rui_ro": [{"mau": [1, 2]}]}), ("dk", {"rui_ro": [1]}), ("dg", {"dong": 5})):
+            self.assertEqual(self.ma("/xuat", {"loai": loai, "dang": "html", "ket_qua": ket}), 400, ket)
+
+    def test_15_ten_tep(self):
+        tep = self.nap("..\\..\\a\u202egpj\x07.docx", docx(HD))
+        self.assertEqual(tep["ten"], "agpj.docx")
+
+    def test_an_toan_tai_len(self):
+        b64 = base64.b64encode(docx(HD)).decode()
+        for du_lieu in ({"ten": "x.exe", "noi_dung_b64": b64}, {"ten": "x.docx", "noi_dung_b64": "@@@"}):
+            self.assertEqual(self.ma("/tep", du_lieu), 400, du_lieu["ten"])
+        with mock.patch.object(module, "TOI_DA_TEP", 10):
+            self.assertEqual(self.ma("/tep", {"ten": "x.docx", "noi_dung_b64": b64}), 400)
+        self.assertEqual(self.ma("/soat-dieu-khoan", {"tep": ["z" * 32]}), 400)
 
 
 if __name__ == "__main__":

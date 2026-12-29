@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import tempfile
+import unicodedata
 from pathlib import Path, PureWindowsPath
 
 from core import ai_agent
@@ -73,7 +74,9 @@ def _lay_tep(ctx, ma) -> dict:
 
 
 def _nap_tep(ctx, du_lieu) -> dict:
-    ten = PureWindowsPath(str(du_lieu.get("ten") or "")).name[:160]
+    # bỏ ký tự điều khiển, kể cả đảo hướng chữ (U+202E)
+    ten = "".join(c for c in str(du_lieu.get("ten") or "") if unicodedata.category(c) not in ("Cc", "Cf"))
+    ten = PureWindowsPath(ten).name[:160]
     raw = _b64(du_lieu.get("noi_dung_b64"))
     ma = hashlib.sha256(ten.encode("utf-8", "replace") + b"\0" + raw).hexdigest()[:32]
     kho = _thu_muc(ctx, "tep") / f"{ma}.json"
@@ -128,6 +131,7 @@ def _tom_tat_ai(ctx, du_lieu) -> str:
     ma = _ai_bat(ctx)
     if ma is None:
         raise ValueError("Chưa bật AI nào trong Cài đặt.")
+    # trích hợp đồng ở lại trong thư mục phiên, không rơi ra thư mục tạm chung của máy
     with tempfile.TemporaryDirectory(dir=_thu_muc(ctx)) as tam:
         kq = ai_agent.chay_prompt(ma, ai_agent.cai_dat(ctx.cau_hinh or {}, ma)["model"],
                                   _cau_lenh(du_lieu.get("rui_ro")) + "\nChỉ trả JSON.", Path(tam), 120)
